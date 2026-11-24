@@ -10,7 +10,7 @@ ThinkPHP 8 权限认证扩展，基于规则（Rule）、角色（Role）、用�
 ## 安装
 
 ```bash
-composer require youvision/think-auth
+composer require initearth/think-auth
 ```
 
 安装完成后，服务与配置文件会自动注册。如果配置未生成或服务未生效，可执行：
@@ -88,7 +88,7 @@ Auth::roles(int $uid, string $field = '');
 ### 权限判断
 
 ```php
-use youvision\auth\Auth;
+use Initearth\auth\Auth;
 
 if (Auth::check('admin/user/index', 1)) {
     // 拥有该规则权限
@@ -142,7 +142,7 @@ Route::group('admin', function () {
 也可直接使用类名：
 
 ```php
-Route::get('user/index', 'admin/user/index')->middleware(\youvision\auth\middleware\AuthCheck::class);
+Route::get('user/index', 'admin/user/index')->middleware(\Initearth\auth\middleware\AuthCheck::class);
 ```
 
 白名单与用户来源在 `config/auth.php` 的 `middleware` 段配置：
@@ -167,7 +167,7 @@ Route::get('user/index', 'admin/user/index')->middleware(\youvision\auth\middlew
 ### 获取用户权限与角色
 
 ```php
-use youvision\auth\Auth;
+use Initearth\auth\Auth;
 
 // 用户拥有的全部规则
 $rules = Auth::rules(1);

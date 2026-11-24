@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace youvision\auth\command;
+namespace Initearth\auth\command;
 
 use think\console\Command;
 use think\console\Input;

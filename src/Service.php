@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace youvision\auth;
+namespace Initearth\auth;
 
 use think\App;
 use think\Service as BaseService;
-use youvision\auth\command\Config;
-use youvision\auth\command\Install;
-use youvision\auth\middleware\AuthCheck;
-use youvision\auth\service\Auth;
+use Initearth\auth\command\Config;
+use Initearth\auth\command\Install;
+use Initearth\auth\middleware\AuthCheck;
+use Initearth\auth\service\Auth;
 
 /**
  * 认证服务注册入口

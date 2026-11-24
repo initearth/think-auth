@@ -1,5 +1,5 @@
 {
-    "name": "youvision/think-auth",
+    "name": "initearth/think-auth",
     "description": "Role based access control (RBAC) authentication package for ThinkPHP 8.",
     "type": "library",
     "license": "Apache-2.0",
@@ -16,7 +16,7 @@
     },
     "autoload": {
         "psr-4": {
-            "youvision\\auth\\": "src/"
+            "Initearth\\auth\\": "src/"
         },
         "files": [
             "src/helper.php"
@@ -25,7 +25,7 @@
     "extra": {
         "think": {
             "services": [
-                "youvision\\auth\\Service"
+                "Initearth\\auth\\Service"
             ],
             "config": {
                 "auth": "src/config.php"

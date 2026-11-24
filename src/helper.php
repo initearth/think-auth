@@ -15,7 +15,7 @@ if (!function_exists('auth_check')) {
      */
     function auth_check($name, int $uid, int $type = 1, string $mode = 'url', string $relation = 'or'): bool
     {
-        return \youvision\auth\Auth::check($name, $uid, $type, $mode, $relation);
+        return \Initearth\auth\Auth::check($name, $uid, $type, $mode, $relation);
     }
 }
 
@@ -29,7 +29,7 @@ if (!function_exists('get_auth_rules')) {
      */
     function get_auth_rules(int $uid, int $type = 1): array
     {
-        return \youvision\auth\Auth::rules($uid, $type);
+        return \Initearth\auth\Auth::rules($uid, $type);
     }
 }
 
@@ -42,7 +42,7 @@ if (!function_exists('get_auth_role_ids')) {
      */
     function get_auth_role_ids(int $uid): array
     {
-        return array_map('intval', (array) \youvision\auth\Auth::roles($uid, 'id'));
+        return array_map('intval', (array) \Initearth\auth\Auth::roles($uid, 'id'));
     }
 }
 
@@ -55,7 +55,7 @@ if (!function_exists('get_auth_roles')) {
      */
     function get_auth_roles(int $uid)
     {
-        return \youvision\auth\Auth::roles($uid);
+        return \Initearth\auth\Auth::roles($uid);
     }
 }
 
@@ -67,7 +67,7 @@ if (!function_exists('auth_has_role')) {
      */
     function auth_has_role(int $uid, $role): bool
     {
-        return \youvision\auth\Auth::hasRole($uid, $role);
+        return \Initearth\auth\Auth::hasRole($uid, $role);
     }
 }
 
@@ -79,7 +79,7 @@ if (!function_exists('auth_has_any_role')) {
      */
     function auth_has_any_role(int $uid, array $roles): bool
     {
-        return \youvision\auth\Auth::hasAnyRole($uid, $roles);
+        return \Initearth\auth\Auth::hasAnyRole($uid, $roles);
     }
 }
 
@@ -91,7 +91,7 @@ if (!function_exists('auth_has_all_roles')) {
      */
     function auth_has_all_roles(int $uid, array $roles): bool
     {
-        return \youvision\auth\Auth::hasAllRoles($uid, $roles);
+        return \Initearth\auth\Auth::hasAllRoles($uid, $roles);
     }
 }
 
@@ -101,6 +101,6 @@ if (!function_exists('auth_clear_cache')) {
      */
     function auth_clear_cache(int $uid, int $type = 1): void
     {
-        \youvision\auth\Auth::clearCache($uid, $type);
+        \Initearth\auth\Auth::clearCache($uid, $type);
     }
 }

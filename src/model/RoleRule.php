@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace youvision\auth\model;
+namespace Initearth\auth\model;
 
 use think\Model;
 use think\model\relation\HasOne;

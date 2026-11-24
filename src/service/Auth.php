@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace youvision\auth\service;
+namespace Initearth\auth\service;
 
 use think\App;
 use think\facade\Session;
-use youvision\auth\model\Role;
-use youvision\auth\model\RoleRule;
-use youvision\auth\model\RoleUser;
-use youvision\auth\model\User;
+use Initearth\auth\model\Role;
+use Initearth\auth\model\RoleRule;
+use Initearth\auth\model\RoleUser;
+use Initearth\auth\model\User;
 
 /**
  * 权限认证核心服务

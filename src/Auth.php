@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace youvision\auth;
+namespace Initearth\auth;
 
-use youvision\auth\service\Auth as AuthService;
+use Initearth\auth\service\Auth as AuthService;
 
 /**
  * 权限认证静态入口
@@ -17,7 +17,7 @@ use youvision\auth\service\Auth as AuthService;
  * @method static bool  hasAllRoles(int $uid, array $roles)
  * @method static void  clearCache(int $uid, int $type = 1)
  *
- * @see \youvision\auth\service\Auth
+ * @see \Initearth\auth\service\Auth
  */
 class Auth
 {

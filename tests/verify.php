@@ -28,18 +28,18 @@ $check = static function (bool $ok, string $message) use (&$failures, &$checks):
 $composer = json_decode((string) file_get_contents($packageRoot . '/composer.json'), true);
 
 $check(is_array($composer), 'composer.json 应为有效 JSON');
-$check(($composer['name'] ?? '') === 'youvision/think-auth', '包名应为 youvision/think-auth');
+$check(($composer['name'] ?? '') === 'initearth/think-auth', '包名应为 initearth/think-auth');
 $check(($composer['type'] ?? '') === 'library', 'type 应为 library');
 $check(($composer['require']['php'] ?? '') === '^8.0', '应要求 php ^8.0');
 $check(($composer['require']['topthink/framework'] ?? '') === '^8.0', '应依赖 topthink/framework ^8.0');
 $check(
-    ($composer['autoload']['psr-4']['youvision\\auth\\'] ?? '') === 'src/',
-    '应配置 youvision\\auth 的 PSR-4 自动加载'
+    ($composer['autoload']['psr-4']['Initearth\\auth\\'] ?? '') === 'src/',
+    '应配置 Initearth\\auth 的 PSR-4 自动加载'
 );
 $check(in_array('src/helper.php', (array) ($composer['autoload']['files'] ?? []), true), '应加载 src/helper.php');
 $check(
-    in_array('youvision\\auth\\Service', (array) ($composer['extra']['think']['services'] ?? []), true),
-    '应注册 youvision\\auth\\Service'
+    in_array('Initearth\\auth\\Service', (array) ($composer['extra']['think']['services'] ?? []), true),
+    '应注册 Initearth\\auth\\Service'
 );
 $check(
     ($composer['extra']['think']['config']['auth'] ?? '') === 'src/config.php',
@@ -147,8 +147,8 @@ $check(str_contains($installSource, 'information_schema.KEY_COLUMN_USAGE'), 'Ins
 require $packageRoot . '/src/service/Auth.php';
 require $packageRoot . '/src/middleware/AuthCheck.php';
 
-use youvision\auth\middleware\AuthCheck;
-use youvision\auth\service\Auth;
+use Initearth\auth\middleware\AuthCheck;
+use Initearth\auth\service\Auth;
 
 $ref  = new ReflectionClass(Auth::class);
 $auth = $ref->newInstanceWithoutConstructor();

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace youvision\auth\middleware;
+namespace Initearth\auth\middleware;
 
 use Closure;
 use think\facade\Session;
 use think\Request;
 use think\Response;
-use youvision\auth\service\Auth;
+use Initearth\auth\service\Auth;
 
 /**
  * 认证中间件。

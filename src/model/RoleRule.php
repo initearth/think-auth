@@ -14,17 +14,9 @@ class RoleRule extends Model
 {
     protected $name = 'auth_role_rule';
 
+    // 表主键为 (rule_id, role_id) 复合主键，模型 getPk 只能表达单字段。
+    // 本包仅用该模型做关联查询，请勿通过模型主键方法更新或删除单条记录。
     protected $pk = 'rule_id';
-
-    public function getName(): string
-    {
-        return 'auth_role_rule';
-    }
-
-    public function getPk(): string
-    {
-        return 'rule_id';
-    }
 
     /**
      * 对应的规则

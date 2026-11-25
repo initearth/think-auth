@@ -17,16 +17,6 @@ class RoleUser extends Model
 
     protected $pk = 'user_id';
 
-    public function getName(): string
-    {
-        return 'auth_role_user';
-    }
-
-    public function getPk(): string
-    {
-        return 'user_id';
-    }
-
     /**
      * 角色对应的规则
      */

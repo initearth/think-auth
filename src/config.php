@@ -14,6 +14,12 @@ return [
     // 例如用户表为 think_member 时，此处填写 member
     'auth_user' => 'member',
 
+    // 用户表主键字段名，用于按 uid 读取用户数据
+    'auth_user_pk' => 'id',
+
+    // 超级管理员用户 ID 列表：这些用户直接通过 check() 权限检查，无需分配规则
+    'auth_super_admins' => [],
+
     // 认证中间件配置
     'middleware' => [
         // 无需认证的规则白名单，支持完整匹配与前缀通配，例如 user/login、user/*

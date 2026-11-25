@@ -41,12 +41,14 @@ php think auth:config --force
 | `auth_on` | `1` | 权限认证总开关。`1` 开启，`0` 关闭；关闭后 `check()` 一律返回 `true` |
 | `auth_type` | `1` | 认证方式。`1` 实时认证，每次认证都查询数据库；`2` 登录认证，规则列表在首次查询后缓存到 Session |
 | `auth_user` | `member` | 用户表名（不含数据库前缀），用于读取用户字段并解析规则中的 `{字段}` 条件 |
+| `auth_user_pk` | `id` | 用户表主键字段名，按 uid 读取用户数据时使用 |
+| `auth_super_admins` | `[]` | 超级管理员 UID 列表，列表内用户直接通过 `check()`，无需分配规则 |
 | `middleware.allow` | `[]` | 中间件白名单规则，支持完整匹配与前缀通配，如 `user/login`、`user/*` |
 | `middleware.user_id` | `uid` | 中间件用户 ID 来源：字符串为 Session 键名，闭包为 `fn(Request $request): int` |
 | `middleware.rule` | `null` | 中间件规则名生成闭包，留空使用 `{控制器}/{方法}` |
 | `middleware.deny` | `null` | 中间件未授权响应闭包，留空返回 403 文本 |
 
-> 使用 `auth_type = 2` 时，需要在应用中启用 Session 中间件。权限变更后需重新登录或调用 `Auth::clearCache($uid)` 清理缓存才会生效。
+> 使用 `auth_type = 2` 时，需要在应用中启用 Session 中间件。权限变更后调用 `Auth::clearCache($uid)` 可清理该用户所有认证类型的缓存；传入第二个参数 `Auth::clearCache($uid, 2)` 则只清理指定分组。
 
 ## 初始化数据表
 
@@ -65,7 +67,7 @@ php think auth:install
 | `auth_role_user` | 用户与角色关系表 |
 | `auth_role_rule` | 角色与规则关系表 |
 
-关系表通过外键关联主表，均配置 `ON DELETE CASCADE`：删除角色或规则时，对应的关系记录会被数据库级联清理。重复执行 `auth:install` 是安全的：已存在的表不会重建，缺失的外键会被幂等补充（依赖 MySQL 的 `information_schema`，其他数据库由建表语句保证）。
+关系表通过外键关联主表，均配置 `ON DELETE CASCADE`：删除角色或规则时，对应的关系记录会被数据库级联清理。模型删除钩子也会清理关联记录，以兼容未建立外键的旧表。重复执行 `auth:install` 是安全的：已存在的表不会重建，缺失的外键会被幂等补充（依赖 MySQL 的 `information_schema`，其他数据库由建表语句保证）。
 
 > 用户表（`auth_user`）未设置外键，因为用户表由主项目自行管理，且可能不在同一数据库。删除用户后需自行清理 `auth_role_user` 中的对应记录。
 
@@ -127,7 +129,7 @@ Auth::check(['user/add', 'user/edit'], 1);
 
 ### 内置认证中间件
 
-包内提供 `youthvision\auth\middleware\AuthCheck`，默认以 `{控制器}/{方法}` 作为规则名，从 Session 的 `uid` 键读取用户 ID，未授权返回 403。
+包内提供 `Initearth\auth\middleware\AuthCheck`，默认以 `{控制器}/{方法}` 作为规则名，从 Session 的 `uid` 键读取用户 ID，未授权返回 403。
 
 服务已注册别名 `auth`，在路由中使用：
 
@@ -197,7 +199,8 @@ get_auth_role_ids(1);            // 全部角色 ID
 auth_has_role(1, 2);             // 拥有指定角色
 auth_has_any_role(1, [2, 3]);    // 拥有任意一个
 auth_has_all_roles(1, [2, 3]);   // 拥有全部
-auth_clear_cache(1);             // 清理 auth_type=2 的 Session 缓存
+auth_clear_cache(1);             // 清理该用户全部认证类型的缓存
+auth_clear_cache(1, 2);          // 只清理 auth_type=2 的缓存分组
 ```
 
 ## 权限模型
@@ -209,7 +212,9 @@ auth_clear_cache(1);             // 清理 auth_type=2 的 Session 缓存
 3. 在 `auth_role_rule` 表中关联角色与规则。
 4. 在 `auth_role_user` 表中关联用户与角色。
 
-一个用户可以属于多个角色，只要其中任意一个角色拥有目标规则，认证即通过。
+一个用户可以属于多个角色，只要其中任意一个角色拥有目标规则，认证即通过。角色关系是扁平的，**不支持角色继承**：父角色的规则不会自动传递给子角色，需要显式分配。
+
+在 `config/auth.php` 的 `auth_super_admins` 中列出 UID 后，这些用户会跳过规则查询直接通过 `check()`。超级管理员身份仅作用于 `check()`；`rules()` 与角色判断仍按其实际分配的规则和角色返回。
 
 ## 条件规则
 
@@ -244,7 +249,7 @@ user/index?type=admin
 
 ## 兼容说明
 
-- `$type` 参数为兼容旧版保留，仅用于区分请求内缓存分组，不影响认证结果；常规使用保持默认值 `1` 即可。
+- `$type` 参数仅用于区分缓存分组，不影响认证结果；常规使用保持默认值 `1`。`clearCache($uid)` 默认清理该用户所有分组，`clearCache($uid, $type)` 只清理指定分组。
 - `auth_rule.type` 字段为建表兼容字段，当前认证逻辑未使用。
 
 ## 命令行
@@ -276,10 +281,11 @@ src/
 │   ├── RoleUser.php
 │   ├── Rule.php
 │   └── User.php
-├── service/
-│   └── Auth.php         认证核心逻辑
-└── tests/
-    └── verify.php       自包含验证脚本
+└── service/
+    └── Auth.php         认证核心逻辑
+
+tests/
+└── verify.php           自包含验证脚本
 ```
 
 ## 安全建议
@@ -300,4 +306,4 @@ composer test
 php tests/verify.php
 ```
 
-验证脚本会检查 composer 声明、配置、目录结构、服务注册，并通过桩类反射测试条件解析、类型安全比较与中间件白名单，无需启动 ThinkPHP 应用。
+验证脚本会检查 composer 声明、配置、目录结构与服务注册，并通过桩类和反射直接验证条件解析、参数匹配、`check()` 的 or/and 逻辑、超级管理员绕过、角色标识比较、缓存清理与中间件白名单，无需启动 ThinkPHP 应用。

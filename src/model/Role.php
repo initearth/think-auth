@@ -16,16 +16,6 @@ class Role extends Model
 
     protected $pk = 'id';
 
-    public function getName(): string
-    {
-        return 'auth_role';
-    }
-
-    public function getPk(): string
-    {
-        return 'id';
-    }
-
     /**
      * 删除角色时同步清理角色与规则、用户的关系数据
      */

@@ -97,9 +97,9 @@ if (!function_exists('auth_has_all_roles')) {
 
 if (!function_exists('auth_clear_cache')) {
     /**
-     * 清理指定用户 auth_type=2 的 Session 规则缓存
+     * 清理指定用户的规则缓存；$type 留空时清理全部认证类型
      */
-    function auth_clear_cache(int $uid, int $type = 1): void
+    function auth_clear_cache(int $uid, ?int $type = null): void
     {
         \Initearth\auth\Auth::clearCache($uid, $type);
     }

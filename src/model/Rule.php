@@ -23,13 +23,4 @@ class Rule extends Model
         RoleRule::where('rule_id', $rule->id)->delete();
     }
 
-    public function getName(): string
-    {
-        return 'auth_rule';
-    }
-
-    public function getPk(): string
-    {
-        return 'id';
-    }
 }

@@ -50,9 +50,11 @@ class Auth
     {
         $this->app = $app;
         $this->config = array_merge([
-            'auth_on'   => 1,
-            'auth_type' => 1,
-            'auth_user' => 'member',
+            'auth_on'           => 1,
+            'auth_type'         => 1,
+            'auth_user'         => 'member',
+            'auth_user_pk'      => 'id',
+            'auth_super_admins' => [],
         ], (array) $app->config->get('auth', []));
     }
 
@@ -71,6 +73,10 @@ class Auth
             return true;
         }
 
+        if ($this->isSuperAdmin($uid)) {
+            return true;
+        }
+
         $names = $this->normalizeNames($name);
         if ($names === []) {
             return false;
@@ -81,7 +87,7 @@ class Auth
             return false;
         }
 
-        $request   = $mode === 'url' ? $this->lowercase((array) $this->app->request->get()) : [];
+        $request   = $mode === 'url' ? $this->getRequestParams() : [];
         $authIndex = $this->getAuthIndex($uid, $type, $authList);
         $passed    = [];
 
@@ -93,7 +99,8 @@ class Auth
             }
 
             foreach ($authIndex[$nameNode] as $ruleParam) {
-                if ($nameParam !== [] && $nameParam !== $ruleParam) {
+                // == 比较忽略键顺序，避免参数书写顺序不同导致误判，但仍要求参数完全一致
+                if ($nameParam !== [] && $nameParam != $ruleParam) {
                     continue;
                 }
 
@@ -111,6 +118,26 @@ class Auth
         }
 
         return $relation === 'and' && array_diff($names, $passed) === [];
+    }
+
+    /**
+     * 超级管理员直接通过权限检查，无需查询规则
+     */
+    protected function isSuperAdmin(int $uid): bool
+    {
+        $admins = array_map('intval', (array) ($this->config['auth_super_admins'] ?? []));
+
+        return in_array($uid, $admins, true);
+    }
+
+    /**
+     * 当前请求的 GET 参数（统一小写），抽离以便测试时替换
+     *
+     * @return array<string, mixed>
+     */
+    protected function getRequestParams(): array
+    {
+        return $this->lowercase((array) $this->app->request->get());
     }
 
     /**
@@ -162,7 +189,7 @@ class Auth
         $owned = $this->getRoleIdentities($uid);
 
         foreach ($roles as $role) {
-            if (in_array($role, $owned, true)) {
+            if ($this->roleEquals($role, $owned)) {
                 return true;
             }
         }
@@ -184,12 +211,28 @@ class Auth
         $owned = $this->getRoleIdentities($uid);
 
         foreach ($roles as $role) {
-            if (!in_array($role, $owned, true)) {
+            if (!$this->roleEquals($role, $owned)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * 角色标识比较：数字 ID 与数字字符串视为相等，角色名按字符串比较
+     *
+     * @param array<int, int|string> $owned
+     */
+    protected function roleEquals(int|string $role, array $owned): bool
+    {
+        foreach ($owned as $identity) {
+            if ($this->isEqual($role, $identity)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -325,7 +368,7 @@ class Auth
     protected function getUserData(int $uid): array
     {
         $userModel = (new User())->useTable((string) $this->config['auth_user']);
-        $user      = $userModel->where($userModel->getPk(), $uid)->find();
+        $user      = $userModel->where((string) $this->config['auth_user_pk'], $uid)->find();
 
         return $user ? $user->toArray() : [];
     }
@@ -398,17 +441,58 @@ class Auth
     }
 
     /**
-     * 清理指定用户的 Session 规则缓存
+     * 清理指定用户的规则缓存。
+     *
+     * $type 为 null 时清理该用户所有认证类型的缓存；传入整数时只清理对应分组。
      */
-    public function clearCache(int $uid, int $type = 1): void
+    public function clearCache(int $uid, ?int $type = null): void
     {
-        $cacheKey   = $uid . ':' . implode(',', (array) $type);
-        $sessionKey = '_auth_list_' . $cacheKey;
+        $prefix = $uid . ':';
 
-        unset($this->authListCache[$cacheKey], $this->authIndexCache[$cacheKey], $this->roleCache[$uid]);
+        if ($type !== null) {
+            $cacheKey = $prefix . $type;
+            unset($this->authListCache[$cacheKey], $this->authIndexCache[$cacheKey]);
+            $this->deleteSessionKey('_auth_list_' . $cacheKey);
+        } else {
+            foreach (array_keys($this->authListCache) as $cacheKey) {
+                if (str_starts_with((string) $cacheKey, $prefix)) {
+                    unset($this->authListCache[$cacheKey]);
+                }
+            }
 
-        if (Session::has($sessionKey)) {
-            Session::delete($sessionKey);
+            foreach (array_keys($this->authIndexCache) as $cacheKey) {
+                if (str_starts_with((string) $cacheKey, $prefix)) {
+                    unset($this->authIndexCache[$cacheKey]);
+                }
+            }
+
+            foreach (array_keys($this->sessionAll()) as $key) {
+                if (is_string($key) && str_starts_with($key, '_auth_list_' . $prefix)) {
+                    $this->deleteSessionKey($key);
+                }
+            }
+        }
+
+        unset($this->roleCache[$uid]);
+    }
+
+    /**
+     * 获取全部 Session 数据，抽离以便测试时替换
+     *
+     * @return array<string, mixed>
+     */
+    protected function sessionAll(): array
+    {
+        return (array) Session::get();
+    }
+
+    /**
+     * 删除指定 Session 键，抽离以便测试时替换
+     */
+    protected function deleteSessionKey(string $key): void
+    {
+        if (Session::has($key)) {
+            Session::delete($key);
         }
     }
 
@@ -730,7 +814,9 @@ class Auth
 
         $first = $value[0];
         if (($first === "'" || $first === '"') && substr($value, -1) === $first) {
-            return substr($value, 1, -1);
+            $inner = substr($value, 1, -1);
+
+            return preg_replace('/\\\\([\'"])/', '$1', $inner) ?? $inner;
         }
 
         $lower = strtolower($value);

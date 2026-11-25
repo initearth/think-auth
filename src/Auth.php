@@ -15,7 +15,7 @@ use Initearth\auth\service\Auth as AuthService;
  * @method static bool  hasRole(int $uid, int|string $role)
  * @method static bool  hasAnyRole(int $uid, array $roles)
  * @method static bool  hasAllRoles(int $uid, array $roles)
- * @method static void  clearCache(int $uid, int $type = 1)
+ * @method static void  clearCache(int $uid, ?int $type = null)
  *
  * @see \Initearth\auth\service\Auth
  */

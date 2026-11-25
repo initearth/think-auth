@@ -20,6 +20,8 @@ php think service:discover
 php think vendor:publish
 ```
 
+> Composer 安装与应用启动阶段**不会自动创建任何数据表**。认证表只有在使用者手动执行 `php think auth:install` 后才会建立；执行前请勿调用认证接口。
+
 ## 配置
 
 配置文件位于 `config/auth.php`，也可以执行以下命令生成：
@@ -39,20 +41,24 @@ php think auth:config --force
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `auth_on` | `1` | 权限认证总开关。`1` 开启，`0` 关闭；关闭后 `check()` 一律返回 `true` |
-| `auth_type` | `1` | 认证方式。`1` 实时认证，每次认证都查询数据库；`2` 登录认证，规则列表在首次查询后缓存到 Session |
+| `auth_type` | `1` | 认证方式。`1` 实时认证，每次认证都查询数据库；`2` 登录认证，规则列表在首次查询后缓存到 Cache |
 | `auth_user` | `member` | 用户表名（不含数据库前缀），用于读取用户字段并解析规则中的 `{字段}` 条件 |
 | `auth_user_pk` | `id` | 用户表主键字段名，按 uid 读取用户数据时使用 |
 | `auth_super_admins` | `[]` | 超级管理员 UID 列表，列表内用户直接通过 `check()`，无需分配规则 |
+| `auth_cache_prefix` | `''` | 鉴权缓存键前缀，多应用/多租户设为不同值避免 uid 相同时缓存串号 |
+| `auth_cache_ttl` | `0` | 鉴权缓存有效期（秒），`0` 使用缓存驱动默认策略；建议设正数作为失效兜底 |
+| `middleware.apps` | `[]` | 只鉴权指定应用（多应用模式），留空或 `['*']` 表示全部应用；如 `['admin', 'backend']` |
+| `middleware.fail_closed` | `true` | 配置了 `apps` 但无法解析应用名时：`true` 拒绝访问，`false` 放行 |
 | `middleware.allow` | `[]` | 中间件白名单规则，支持完整匹配与前缀通配，如 `user/login`、`user/*` |
-| `middleware.user_id` | `uid` | 中间件用户 ID 来源：字符串为 Session 键名，闭包为 `fn(Request $request): int` |
+| `middleware.user_id` | `uid` | 中间件用户 ID 来源：闭包从项目可信来源返回（推荐）；字符串为 Cache 键名 |
 | `middleware.rule` | `null` | 中间件规则名生成闭包，留空使用 `{控制器}/{方法}` |
 | `middleware.deny` | `null` | 中间件未授权响应闭包，留空返回 403 文本 |
 
-> 使用 `auth_type = 2` 时，需要在应用中启用 Session 中间件。权限变更后调用 `Auth::clearCache($uid)` 可清理该用户所有认证类型的缓存；传入第二个参数 `Auth::clearCache($uid, 2)` 则只清理指定分组。
+> 使用 `auth_type = 2` 时，鉴权规则列表会写入 Cache，无需启用 Session。权限变更后调用 `Auth::clearCache($uid)` 可清理该用户所有认证类型的缓存；传入第二个参数 `Auth::clearCache($uid, 2)` 则只清理指定分组。缓存键由 `auth_cache_prefix` 隔离，有效期由 `auth_cache_ttl` 控制；多应用或高并发场景建议设置非零 TTL，避免缓存键索引在极端并发下漏键导致权限撤销不及时生效。
 
 ## 初始化数据表
 
-执行安装命令，自动创建规则表、角色表及关系表，表名会自动拼接数据库配置中的前缀：
+数据表不会在安装阶段自动创建，需要由使用者手动执行以下命令。命令会创建规则表、角色表及关系表，表名会自动拼接数据库配置中的前缀：
 
 ```bash
 php think auth:install
@@ -69,7 +75,13 @@ php think auth:install
 
 关系表通过外键关联主表，均配置 `ON DELETE CASCADE`：删除角色或规则时，对应的关系记录会被数据库级联清理。模型删除钩子也会清理关联记录，以兼容未建立外键的旧表。重复执行 `auth:install` 是安全的：已存在的表不会重建，缺失的外键会被幂等补充（依赖 MySQL 的 `information_schema`，其他数据库由建表语句保证）。
 
-> 用户表（`auth_user`）未设置外键，因为用户表由主项目自行管理，且可能不在同一数据库。删除用户后需自行清理 `auth_role_user` 中的对应记录。
+> 用户表（`auth_user`）未设置外键，因为用户表由主项目自行管理，且可能不在同一数据库。删除用户时可调用 `User::deleteAuthData($uid)` 清理 `auth_role_user` 中的关联记录并刷新该用户的鉴权缓存：
+>
+> ```php
+> use Initearth\auth\model\User;
+>
+> User::deleteAuthData($uid); // 返回删除的关联记录数
+> ```
 
 ## 快速开始
 
@@ -129,9 +141,13 @@ Auth::check(['user/add', 'user/edit'], 1);
 
 ### 内置认证中间件
 
-包内提供 `Initearth\auth\middleware\AuthCheck`，默认以 `{控制器}/{方法}` 作为规则名，从 Session 的 `uid` 键读取用户 ID，未授权返回 403。
+包内提供 `Initearth\auth\middleware\AuthCheck`，默认以 `{控制器}/{方法}` 作为规则名，从项目配置的可信来源读取用户 ID，未授权返回 403。
 
-服务已注册别名 `auth`，在路由中使用：
+**自动注册**：`composer.json` 通过 `extra.think.services` 声明了 `Initearth\auth\Service`，安装后 ThinkPHP 会自动加载（若未生效可执行 `php think service:discover`）。服务在容器中绑定了 `AuthCheck`，自动注入认证服务与 `auth.middleware` 配置，并注册了中间件别名 `auth`。主项目无需手动引入。
+
+主项目可通过以下方式接入：
+
+**路由中间件（别名）**
 
 ```php
 use think\facade\Route;
@@ -141,30 +157,52 @@ Route::group('admin', function () {
 })->middleware('auth');
 ```
 
-也可直接使用类名：
+**路由中间件（类名，推荐）**
 
 ```php
-Route::get('user/index', 'admin/user/index')->middleware(\Initearth\auth\middleware\AuthCheck::class);
+Route::get('user/index', 'admin/user/index')
+    ->middleware(\Initearth\auth\middleware\AuthCheck::class);
 ```
 
-白名单与用户来源在 `config/auth.php` 的 `middleware` 段配置：
+> 别名 `auth` 依赖宿主应用的 middleware 服务可用；不确定时直接使用类名更稳妥。
+
+**控制器中间件**
+
+```php
+class AdminController extends Controller
+{
+    protected $middleware = ['auth'];
+    // 或：protected $middleware = [\Initearth\auth\middleware\AuthCheck::class];
+}
+```
+
+**全局中间件**：在主项目 `app/middleware.php` 中加入：
+
+```php
+return [
+    \Initearth\auth\middleware\AuthCheck::class,
+];
+```
+
+白名单与用户来源在 `config/auth.php` 的 `middleware` 段配置。项目已有可信 uid 来源时，直接用闭包返回即可：
 
 ```php
 'middleware' => [
+    'apps'    => ['admin', 'backend'], // 只鉴权这些应用；留空或 ['*'] 表示全部
     'allow'   => ['user/login', 'index/*'],
-    'user_id' => 'uid', // Session 键名
+    'user_id' => fn ($request) => (int) $request->uid, // 网关注入的请求属性、JWT 解析结果等
     'rule'    => null,
     'deny'    => null,
 ],
 ```
 
-如果用户 ID 不在 Session 中，可用闭包从登录态获取：
+**多应用：只鉴权指定应用**
 
-```php
-'user_id' => fn ($request) => (int) $request->admin_id,
-```
+`apps` 用于限定鉴权范围。留空或 `['*']` 时所有应用都鉴权；配置列表后只鉴权列表中的应用，其余应用直接放行（大小写不敏感）。应用名依次从 `Request::app`（多应用包写入）和 `Http::getName()` 获取。若配置了列表但当前应用名无法解析，默认拒绝访问（`fail_closed = true`），避免受保护路由意外放行；若确需放行，设置 `fail_closed = false`。
 
-> 中间件不从请求参数读取用户 ID，避免客户端伪造；请通过 Session 键名或闭包返回可信登录用户 ID。
+Cache 只用于 `auth_type = 2` 时的鉴权规则缓存，规则键按 `<auth_cache_prefix>_auth_list_<uid>:<type>` 生成，与用户 ID 的来源无关。多应用共用缓存时请为各应用设置不同的 `auth_cache_prefix`，避免 uid 相同时权限缓存串号。如果项目没有可信的 uid 来源，`user_id` 也可以传字符串，此时该字符串会被当作 Cache 键名读取用户 ID。
+
+> 中间件不从请求参数读取用户 ID，避免客户端伪造；请通过闭包或服务端可信存储返回登录用户 ID。
 
 ### 获取用户权限与角色
 

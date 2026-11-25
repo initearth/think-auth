@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Initearth\auth\service;
 
 use think\App;
-use think\facade\Session;
+use think\facade\Cache;
 use Initearth\auth\model\Role;
 use Initearth\auth\model\RoleRule;
 use Initearth\auth\model\RoleUser;
@@ -55,6 +55,8 @@ class Auth
             'auth_user'         => 'member',
             'auth_user_pk'      => 'id',
             'auth_super_admins' => [],
+            'auth_cache_prefix' => '',
+            'auth_cache_ttl'    => 0,
         ], (array) $app->config->get('auth', []));
     }
 
@@ -271,9 +273,9 @@ class Auth
             return $this->authListCache[$cacheKey];
         }
 
-        $sessionKey = '_auth_list_' . $cacheKey;
-        if ((int) $this->config['auth_type'] === 2 && Session::has($sessionKey)) {
-            return $this->authListCache[$cacheKey] = (array) Session::get($sessionKey);
+        $cacheStoreKey = $this->cacheKey($uid, $type);
+        if ((int) $this->config['auth_type'] === 2 && $this->cacheHas($cacheStoreKey)) {
+            return $this->authListCache[$cacheKey] = (array) $this->cacheGet($cacheStoreKey, []);
         }
 
         $roleIds = $this->getRoleIds($uid);
@@ -315,7 +317,9 @@ class Auth
         $this->authListCache[$cacheKey] = $authList;
 
         if ((int) $this->config['auth_type'] === 2) {
-            Session::set($sessionKey, $authList);
+            $ttl = (int) $this->config['auth_cache_ttl'];
+            $this->cacheSet($cacheStoreKey, $authList, $ttl);
+            $this->rememberCacheKey($uid, $cacheStoreKey);
         }
 
         return $authList;
@@ -441,7 +445,7 @@ class Auth
     }
 
     /**
-     * 清理指定用户的规则缓存。
+     * 清理指定用户的鉴权缓存（含 Cache 与请求内缓存）。
      *
      * $type 为 null 时清理该用户所有认证类型的缓存；传入整数时只清理对应分组。
      */
@@ -450,9 +454,11 @@ class Auth
         $prefix = $uid . ':';
 
         if ($type !== null) {
-            $cacheKey = $prefix . $type;
-            unset($this->authListCache[$cacheKey], $this->authIndexCache[$cacheKey]);
-            $this->deleteSessionKey('_auth_list_' . $cacheKey);
+            $localKey = $prefix . $type;
+            unset($this->authListCache[$localKey], $this->authIndexCache[$localKey]);
+            $storeKey = $this->cacheKey($uid, $type);
+            $this->cacheDelete($storeKey);
+            $this->forgetCacheKey($uid, $storeKey);
         } else {
             foreach (array_keys($this->authListCache) as $cacheKey) {
                 if (str_starts_with((string) $cacheKey, $prefix)) {
@@ -466,34 +472,106 @@ class Auth
                 }
             }
 
-            foreach (array_keys($this->sessionAll()) as $key) {
-                if (is_string($key) && str_starts_with($key, '_auth_list_' . $prefix)) {
-                    $this->deleteSessionKey($key);
+            $indexKey = $this->cacheIndexKey($uid);
+            foreach ((array) $this->cacheGet($indexKey, []) as $key) {
+                if (is_string($key)) {
+                    $this->cacheDelete($key);
                 }
             }
+            $this->cacheDelete($indexKey);
         }
 
         unset($this->roleCache[$uid]);
     }
 
     /**
-     * 获取全部 Session 数据，抽离以便测试时替换
-     *
-     * @return array<string, mixed>
+     * 读取缓存值，抽离以便测试时替换
      */
-    protected function sessionAll(): array
+    protected function cacheGet(string $key, mixed $default = null): mixed
     {
-        return (array) Session::get();
+        return Cache::get($key, $default);
     }
 
     /**
-     * 删除指定 Session 键，抽离以便测试时替换
+     * 判断缓存键是否存在
      */
-    protected function deleteSessionKey(string $key): void
+    protected function cacheHas(string $key): bool
     {
-        if (Session::has($key)) {
-            Session::delete($key);
+        return Cache::has($key);
+    }
+
+    /**
+     * 写入缓存，ttl 为 0 时使用缓存驱动默认过期策略
+     */
+    protected function cacheSet(string $key, mixed $value, int $ttl = 0): void
+    {
+        Cache::set($key, $value, $ttl > 0 ? $ttl : null);
+    }
+
+    /**
+     * 生成鉴权规则缓存键（集中管理，便于前缀隔离）
+     */
+    protected function cacheKey(int $uid, int $type): string
+    {
+        return $this->cachePrefix() . '_auth_list_' . $uid . ':' . $type;
+    }
+
+    /**
+     * 生成用户缓存键索引
+     */
+    protected function cacheIndexKey(int $uid): string
+    {
+        return $this->cachePrefix() . '_auth_keys_' . $uid;
+    }
+
+    /**
+     * 缓存键前缀
+     */
+    protected function cachePrefix(): string
+    {
+        $prefix = trim((string) ($this->config['auth_cache_prefix'] ?? ''));
+
+        return $prefix === '' ? '' : rtrim($prefix, '_');
+    }
+
+    /**
+     * 删除缓存键
+     */
+    protected function cacheDelete(string $key): void
+    {
+        Cache::delete($key);
+    }
+
+    /**
+     * 记录用户已写入的鉴权缓存键，便于按用户批量清理
+     */
+    protected function rememberCacheKey(int $uid, string $key): void
+    {
+        $indexKey = $this->cacheIndexKey($uid);
+        $keys     = (array) $this->cacheGet($indexKey, []);
+
+        if (!in_array($key, $keys, true)) {
+            $keys[] = $key;
+            $this->cacheSet($indexKey, $keys);
         }
+    }
+
+    /**
+     * 从用户缓存键索引中移除指定键
+     */
+    protected function forgetCacheKey(int $uid, string $key): void
+    {
+        $indexKey = $this->cacheIndexKey($uid);
+        $keys     = (array) $this->cacheGet($indexKey, []);
+        $keys     = array_values(array_filter($keys, static fn ($item): bool => $item !== $key));
+
+        if ($keys === []) {
+            $this->cacheDelete($indexKey);
+
+            return;
+        }
+
+        $this->cacheSet($indexKey, $keys);
     }
 
     /**

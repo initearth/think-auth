@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Initearth\ThinkAuth\Value;
+namespace Initearth\auth\value;
 
 use ArrayIterator;
 use Countable;

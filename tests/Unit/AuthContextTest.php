@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Initearth\ThinkAuth\Domain\AuthContext;
+use Initearth\auth\service\AuthContext;
 
 it('memoizes values per key inside one request context', function (): void {
     $context = new AuthContext();

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Initearth\ThinkAuth\Contract;
+namespace Initearth\auth\contract;
 
 /**
  * RBAC 数据读取契约。服务层只依赖此接口，便于在常驻内存场景下替换实现。

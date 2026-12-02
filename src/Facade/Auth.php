@@ -22,6 +22,7 @@ use think\Facade;
  * @method static list<string>                           rules(int $uid, AuthType $type = AuthType::Realtime, ?AuthContext $context = null)
  * @method static list<array<string, bool|float|int|string|null>> roleRecords(int $uid, ?AuthContext $context = null)
  * @method static list<int>                              roleIds(int $uid, ?AuthContext $context = null)
+ * @method static list<array<string, bool|float|int|string|null>|bool|float|int|string|null> roles(int $uid, string $field = '', ?AuthContext $context = null)
  * @method static bool                                   hasRole(int $uid, int|string $role, ?AuthContext $context = null)
  * @method static bool                                   hasAnyRole(int $uid, array<int|string, bool|float|int|string|null>|RoleSet $roles, ?AuthContext $context = null)
  * @method static bool                                   hasAllRoles(int $uid, array<int|string, bool|float|int|string|null>|RoleSet $roles, ?AuthContext $context = null)

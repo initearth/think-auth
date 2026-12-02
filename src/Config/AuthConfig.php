@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Initearth\ThinkAuth\Config;
+namespace Initearth\auth\config;
 
-use Initearth\ThinkAuth\Enum\AuthType;
+use Initearth\auth\enum\AuthType;
 
 /**
  * 认证核心配置。

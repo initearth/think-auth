@@ -32,7 +32,7 @@ class Config extends Command
             return 0;
         }
 
-        $content = file_get_contents(dirname(__DIR__, 3) . '/config.php');
+        $content = file_get_contents(dirname(__DIR__) . '/config.php');
 
         if ($content === false || file_put_contents($target, $content) === false) {
             $output->writeln('<error>Unable to write config file: ' . $target . '</error>');

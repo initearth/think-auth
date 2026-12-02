@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace Initearth\ThinkAuth\Config;
 
 use Closure;
-use Initearth\ThinkAuth\Adapter\Jwt\JwtIdentityResolver;
-use Initearth\ThinkAuth\Contract\IdentityResolver;
 use Initearth\ThinkAuth\Enum\AppDecision;
 
 /**
- * 中间件配置：构造时完成类型收敛。
+ * 中间件配置。闭包类型与标量类型在构造时一次性收敛，
+ * 运行时不再出现未类型化分支。
  */
 final class MiddlewareConfig
 {
@@ -21,12 +20,7 @@ final class MiddlewareConfig
     public private(set) array $allow;
 
     public private(set) bool $failClosed;
-
-    /** @var class-string<IdentityResolver> */
-    public private(set) string $identity;
-
-    public private(set) string $identityClaim;
-    public private(set) bool $identitySubjectFallback;
+    public private(set) Closure|string $userIdSource;
     public private(set) ?Closure $ruleResolver;
     public private(set) ?Closure $denyResolver;
 
@@ -35,25 +29,18 @@ final class MiddlewareConfig
      */
     public function __construct(array $config = [])
     {
-        $apps      = $config['apps'] ?? [];
-        $allow     = $config['allow'] ?? [];
-        $identity  = self::stringValue($config['identity'] ?? JwtIdentityResolver::class);
-        $claim     = self::stringValue($config['identity_claim'] ?? 'user_id');
+        $apps         = $config['apps'] ?? [];
+        $allow        = $config['allow'] ?? [];
+        $source       = $config['user_id'] ?? 'uid';
+        $ruleResolver = $config['rule'] ?? null;
+        $denyResolver = $config['deny'] ?? null;
 
-        $this->apps       = self::stringList($apps);
-        $this->allow      = self::stringList($allow);
-        $this->failClosed = (bool) ($config['fail_closed'] ?? true);
-
-        if ($identity === '' || !class_exists($identity) || !is_subclass_of($identity, IdentityResolver::class)) {
-            $identity = JwtIdentityResolver::class;
-        }
-
-        /** @var class-string<IdentityResolver> $identity */
-        $this->identity                = $identity;
-        $this->identityClaim           = $claim === '' ? 'user_id' : $claim;
-        $this->identitySubjectFallback = (bool) ($config['identity_subject_fallback'] ?? false);
-        $this->ruleResolver            = ($config['rule'] ?? null) instanceof Closure ? $config['rule'] : null;
-        $this->denyResolver            = ($config['deny'] ?? null) instanceof Closure ? $config['deny'] : null;
+        $this->apps         = self::stringList($apps);
+        $this->allow        = self::stringList($allow);
+        $this->failClosed   = (bool) ($config['fail_closed'] ?? true);
+        $this->userIdSource = $source instanceof Closure ? $source : self::stringValue($source);
+        $this->ruleResolver = $ruleResolver instanceof Closure ? $ruleResolver : null;
+        $this->denyResolver = $denyResolver instanceof Closure ? $denyResolver : null;
     }
 
     public function decisionFor(string $appName): AppDecision
@@ -107,6 +94,6 @@ final class MiddlewareConfig
      */
     private static function stringValue(bool|float|int|string|array|Closure|null $value): string
     {
-        return is_scalar($value) ? trim((string) $value) : '';
+        return is_scalar($value) ? (string) $value : '';
     }
 }

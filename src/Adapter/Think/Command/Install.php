@@ -21,7 +21,7 @@ class Install extends Command
 
     protected function execute(Input $input, Output $output): int
     {
-        $file = dirname(__DIR__, 3) . '/Database/auth.sql';
+        $file = dirname(__DIR__) . '/database/auth.sql';
 
         if (!is_file($file)) {
             $output->writeln('<error>SQL file not found: ' . $file . '</error>');

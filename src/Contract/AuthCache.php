@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Initearth\ThinkAuth\Contract;
+namespace Initearth\auth\contract;
 
 /**
  * 鉴权缓存契约。

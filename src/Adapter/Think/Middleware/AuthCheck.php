@@ -6,31 +6,33 @@ namespace Initearth\ThinkAuth\Adapter\Think\Middleware;
 
 use Closure;
 use Initearth\ThinkAuth\Config\MiddlewareConfig;
-use Initearth\ThinkAuth\Contract\IdentityResolver;
+use Initearth\ThinkAuth\Contract\AuthCache;
+use Initearth\ThinkAuth\Contract\ResponseFactory;
+use Initearth\ThinkAuth\Enum\AppDecision;
 use Initearth\ThinkAuth\Domain\Auth;
 use Initearth\ThinkAuth\Domain\AuthContext;
-use Initearth\ThinkAuth\Enum\AppDecision;
-use Initearth\ThinkAuth\Enum\AuthErrorCode;
-use Initearth\ThinkResponse\Response;
 use think\App;
 use think\Request;
-use think\Response as ThinkResponse;
+use think\Response;
 
 /**
- * RBAC 认证中间件。
+ * 认证中间件。
+ *
+ * 全部依赖走构造函数；每个 handle() 创建独立 AuthContext，
+ * 请求结束后随局部变量回收，不污染常驻单例。
  */
 final class AuthCheck
 {
     public function __construct(
         private readonly Auth $auth,
         private readonly MiddlewareConfig $config,
-        private readonly IdentityResolver $identity,
+        private readonly AuthCache $cache,
         private readonly App $app,
-        private readonly Response $response,
+        private readonly ResponseFactory $responses,
     ) {
     }
 
-    public function handle(Request $request, Closure $next): ThinkResponse
+    public function handle(Request $request, Closure $next): Response
     {
         $context = new AuthContext();
 
@@ -41,7 +43,7 @@ final class AuthCheck
         };
     }
 
-    private function authorize(Request $request, Closure $next, AuthContext $context): ThinkResponse
+    private function authorize(Request $request, Closure $next, AuthContext $context): Response
     {
         $rule = $this->resolveRule($request);
 
@@ -49,13 +51,9 @@ final class AuthCheck
             return $next($request);
         }
 
-        $uid = $this->identity->resolve($request);
+        $uid = $this->resolveUserId($request);
 
-        if ($uid <= 0) {
-            return $this->deny($request, AuthErrorCode::IdentityMissing);
-        }
-
-        if ($this->auth->check($rule, $uid, context: $context)) {
+        if ($uid > 0 && $this->auth->check($rule, $uid, context: $context)) {
             return $next($request);
         }
 
@@ -95,20 +93,29 @@ final class AuthCheck
             : $request->controller() . '/' . $request->action()));
     }
 
-    private function deny(
-        Request $request,
-        AuthErrorCode $code = AuthErrorCode::Forbidden
-    ): ThinkResponse {
+    /**
+     * 用户 ID 来自闭包或可信缓存键，绝不读取请求参数。
+     */
+    private function resolveUserId(Request $request): int
+    {
+        $source = $this->config->userIdSource;
+
+        $value = $source instanceof Closure
+            ? $source($request)
+            : ($source === '' ? null : $this->cache->value($source));
+
+        return match (true) {
+            is_bool($value), is_float($value), is_int($value), is_string($value) => (int) $value,
+            default                                                             => 0,
+        };
+    }
+
+    private function deny(Request $request): Response
+    {
         $resolver = $this->config->denyResolver;
 
-        if ($resolver instanceof Closure) {
-            $response = $resolver($request);
-
-            if ($response instanceof ThinkResponse) {
-                return $response;
-            }
-        }
-
-        return $this->response->fail('', $code);
+        return $resolver instanceof Closure
+            ? $this->responses->create($resolver, $request)
+            : $this->responses->forbidden('403 未授权访问');
     }
 }

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Initearth\ThinkAuth\Value\RoleSet;
-use Initearth\ThinkAuth\Value\RuleName;
+use Initearth\auth\value\RoleSet;
+use Initearth\auth\value\RuleName;
 
 it('parses rule names into a normalized node and params', function (): void {
     $rule = new RuleName(' POST/Index?B=2&A=1&Nested[Key]=VALUE ');

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Initearth\ThinkAuth\Repository;
+namespace Initearth\ThinkAuth\Domain;
 
 use Initearth\ThinkAuth\Contract\RuleSource;
 use Initearth\ThinkAuth\Adapter\Think\Model\Role;

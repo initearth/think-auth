@@ -180,6 +180,29 @@ final class Auth
         return $context->roleIds($uid, fn (): array => $this->source->roleIds($uid));
     }
 
+    /**
+     * @deprecated 使用 roleIds() 或 roleRecords()，下一主版本移除。
+     *
+     * @return list<array<string, bool|float|int|string|null>|bool|float|int|string|null>
+     */
+    #[\Deprecated(message: '改用 roleIds() 或 roleRecords()', since: '8.4')]
+    public function roles(int $uid, string $field = '', ?AuthContext $context = null): array
+    {
+        $records = $this->roleRecords($uid, $context);
+
+        if ($field === '') {
+            return $records;
+        }
+
+        $values = [];
+
+        foreach ($records as $record) {
+            $values[] = $record[$field] ?? null;
+        }
+
+        return $values;
+    }
+
     public function hasRole(int $uid, int|string $role, ?AuthContext $context = null): bool
     {
         return $this->hasAnyRole($uid, [$role], $context);

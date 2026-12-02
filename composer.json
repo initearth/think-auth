@@ -1,6 +1,6 @@
 {
     "name": "initearth/think-auth",
-    "description": "Role based access control (RBAC) authentication package for ThinkPHP 8.",
+    "description": "RBAC authorization for ThinkPHP 8 with JWT identity and unified JSON responses.",
     "type": "library",
     "license": "Apache-2.0",
     "keywords": [
@@ -12,6 +12,7 @@
     ],
     "require": {
         "php": "^8.4",
+        "ext-json": "*",
         "initearth/think-enum": "^4.0",
         "initearth/think-jwt": "^2.0",
         "initearth/think-response": "^6.0",
@@ -19,7 +20,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Initearth\\auth\\": "src/"
+            "Initearth\\ThinkAuth\\": "src/"
         },
         "exclude-from-classmap": [
             "/tests/"
@@ -27,13 +28,13 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Initearth\\auth\\tests\\": "tests/"
+            "Initearth\\ThinkAuth\\Tests\\": "tests/"
         }
     },
     "extra": {
         "think": {
             "services": [
-                "Initearth\\auth\\Service"
+                "Initearth\\ThinkAuth\\Adapter\\Think\\Service"
             ],
             "config": {
                 "auth": "src/config.php"
@@ -48,16 +49,15 @@
     },
     "scripts": {
         "test": [
-            "@php tests/verify.php",
-            "@php tests/integration.php",
             "@test:pest"
         ],
-        "test:unit": "@php tests/verify.php",
-        "test:integration": "@php tests/integration.php",
+        "test:unit": "vendor/bin/pest --testsuite=Unit",
+        "test:integration": "vendor/bin/pest --testsuite=Integration",
         "test:pest": "vendor/bin/pest",
-        "phpstan": "vendor/bin/phpstan analyse --no-progress",
+        "analyse": "vendor/bin/phpstan analyse --no-progress",
+        "phpstan": "@analyse",
         "qa": [
-            "@phpstan",
+            "@analyse",
             "@test:pest"
         ]
     },
@@ -66,5 +66,9 @@
     "require-dev": {
         "pestphp/pest": "^3.8",
         "phpstan/phpstan": "^2.1"
+    },
+    "suggest": {
+        "ext-openssl": "使用 RS256 时需要",
+        "ext-sodium": "使用 EdDSA 时需要"
     }
 }

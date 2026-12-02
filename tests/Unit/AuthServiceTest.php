@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use Initearth\auth\config\AuthConfig;
-use Initearth\auth\contract\AuthCache;
-use Initearth\auth\contract\RuleSource;
-use Initearth\auth\enum\AuthType;
-use Initearth\auth\enum\CheckMode;
-use Initearth\auth\enum\RuleRelation;
-use Initearth\auth\service\Auth;
-use Initearth\auth\service\ConditionParser;
+use Initearth\ThinkAuth\Config\AuthConfig;
+use Initearth\ThinkAuth\Contract\AuthCache;
+use Initearth\ThinkAuth\Contract\RuleSource;
+use Initearth\ThinkAuth\Domain\Auth;
+use Initearth\ThinkAuth\Domain\ConditionParser;
+use Initearth\ThinkAuth\Enum\AuthType;
+use Initearth\ThinkAuth\Enum\CheckMode;
+use Initearth\ThinkAuth\Enum\RuleRelation;
 use think\Request;
 
 it('checks rules with normalized request parameters', function (): void {

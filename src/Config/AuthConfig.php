@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Initearth\ThinkAuth\Config;
+
+use Initearth\ThinkAuth\Enum\AuthType;
+
+/**
+ * 认证核心配置。
+ *
+ * 对外只读（不对称可见性），内部通过属性钩子完成归一化；
+ * 不再以非类型化数组在层与层之间裸传。
+ */
+final class AuthConfig
+{
+    public private(set) bool $enabled;
+    public private(set) AuthType $type;
+    public private(set) string $userTable;
+    public private(set) string $userPrimaryKey;
+
+    /** @var list<int> */
+    public private(set) array $superAdmins;
+
+    public private(set) int $cacheTtl;
+
+    /**
+     * set 钩子替代 setCachePrefix()：所有写入自动归一化。
+     */
+    public private(set) string $cachePrefix {
+        set => rtrim(trim($value), '_');
+    }
+
+    /**
+     * 纯计算属性，替代 getCacheKeyBase()。
+     */
+    public string $cacheKeyBase {
+        get => $this->cachePrefix;
+    }
+
+    /**
+     * @param array<string, bool|float|int|string|array<int|string, bool|float|int|string|null>|null> $config
+     */
+    public function __construct(array $config = [])
+    {
+        $this->enabled        = (bool) ($config['auth_on'] ?? 1);
+        $this->type           = AuthType::fromConfig($config['auth_type'] ?? 1);
+        $this->userTable      = self::stringValue($config['auth_user'] ?? 'member');
+        $this->userPrimaryKey = self::stringValue($config['auth_user_pk'] ?? 'id');
+
+        $admins            = $config['auth_super_admins'] ?? [];
+        $this->superAdmins = array_values(array_map(
+            intval(...),
+            is_array($admins) ? $admins : []
+        ));
+
+        $this->cachePrefix = self::stringValue($config['auth_cache_prefix'] ?? '');
+        $this->cacheTtl    = max(0, (int) ($config['auth_cache_ttl'] ?? 0));
+    }
+
+    public function isSuperAdmin(int $uid): bool
+    {
+        return in_array($uid, $this->superAdmins, true);
+    }
+
+    /**
+     * @param bool|float|int|string|array<int|string, bool|float|int|string|null>|null $value
+     */
+    private static function stringValue(bool|float|int|string|array|null $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+}

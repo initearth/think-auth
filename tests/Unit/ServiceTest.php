@@ -2,18 +2,19 @@
 
 declare(strict_types=1);
 
-use Initearth\auth\cache\ThinkAuthCache;
-use Initearth\auth\config\AuthConfig;
-use Initearth\auth\config\MiddlewareConfig;
-use Initearth\auth\contract\AuthCache;
-use Initearth\auth\contract\ResponseFactory;
-use Initearth\auth\contract\RuleSource;
-use Initearth\auth\middleware\AuthCheck;
-use Initearth\auth\response\ThinkResponseFactory;
-use Initearth\auth\Service;
-use Initearth\auth\service\Auth as AuthService;
-use Initearth\auth\service\AuthContext;
-use Initearth\auth\service\RuleRepository;
+use Initearth\ThinkAuth\Adapter\Cache\ThinkAuthCache;
+use Initearth\ThinkAuth\Adapter\Jwt\JwtIdentityResolver;
+use Initearth\ThinkAuth\Adapter\Think\Middleware\AuthCheck;
+use Initearth\ThinkAuth\Adapter\Think\Middleware\JwtAuth;
+use Initearth\ThinkAuth\Adapter\Think\Service;
+use Initearth\ThinkAuth\Config\AuthConfig;
+use Initearth\ThinkAuth\Config\MiddlewareConfig;
+use Initearth\ThinkAuth\Contract\AuthCache;
+use Initearth\ThinkAuth\Contract\IdentityResolver;
+use Initearth\ThinkAuth\Contract\RuleSource;
+use Initearth\ThinkAuth\Domain\Auth as AuthService;
+use Initearth\ThinkAuth\Domain\AuthContext;
+use Initearth\ThinkAuth\Repository\RuleRepository;
 use think\App;
 use think\Cache;
 use think\Config;
@@ -75,15 +76,18 @@ it('binds typed configuration and request scoped factories into the container', 
         ->and($capturedSet[0]['middleware']['allow'])->toBe(['user/*'])
         ->and($bindings[AuthCache::class])->toBeInstanceOf(Closure::class)
         ->and($bindings[RuleSource::class])->toBe(RuleRepository::class)
-        ->and($bindings[ResponseFactory::class])->toBe(ThinkResponseFactory::class)
+        ->and($bindings[IdentityResolver::class])->toBeInstanceOf(Closure::class)
         ->and($bindings[AuthService::class])->toBeInstanceOf(Closure::class)
-        ->and($bindings[AuthCheck::class])->toBeInstanceOf(Closure::class);
+        ->and($bindings[AuthCheck::class])->toBeInstanceOf(Closure::class)
+        ->and($bindings[JwtAuth::class])->toBeInstanceOf(Closure::class);
 
     $context1 = ($bindings[AuthContext::class])();
     $context2 = ($bindings[AuthContext::class])();
+    $identity = ($bindings[IdentityResolver::class])($instances[MiddlewareConfig::class]);
 
     expect($context1)->toBeInstanceOf(AuthContext::class)
         ->and($context2)->toBeInstanceOf(AuthContext::class)
         ->and($context1)->not->toBe($context2)
+        ->and($identity)->toBeInstanceOf(JwtIdentityResolver::class)
         ->and($bindings[AuthCache::class]($app))->toBeInstanceOf(ThinkAuthCache::class);
 });

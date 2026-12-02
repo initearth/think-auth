@@ -2,10 +2,21 @@
 
 declare(strict_types=1);
 
-use Initearth\auth\config\AuthConfig;
-use Initearth\auth\config\MiddlewareConfig;
-use Initearth\auth\enum\AppDecision;
-use Initearth\auth\enum\AuthType;
+use Initearth\ThinkAuth\Adapter\Jwt\JwtIdentityResolver;
+use Initearth\ThinkAuth\Config\AuthConfig;
+use Initearth\ThinkAuth\Config\MiddlewareConfig;
+use Initearth\ThinkAuth\Contract\IdentityResolver;
+use Initearth\ThinkAuth\Enum\AppDecision;
+use Initearth\ThinkAuth\Enum\AuthType;
+use think\Request;
+
+final class ConfigTestIdentityResolver implements IdentityResolver
+{
+    public function resolve(Request $request): int
+    {
+        return 1;
+    }
+}
 
 it('normalizes typed auth configuration', function (): void {
     $config = new AuthConfig([
@@ -42,20 +53,24 @@ it('uses safe auth configuration defaults', function (): void {
         ->and($config->cacheTtl)->toBe(0);
 });
 
-it('normalizes middleware lists and decisions', function (): void {
+it('normalizes middleware lists and identity settings', function (): void {
     $config = new MiddlewareConfig([
-        'apps'        => [' Admin ', 'web', 42, null],
-        'allow'       => ['User/Login', 'report/*', false],
-        'fail_closed' => 0,
-        'user_id'     => 'session_uid',
-        'rule'        => static fn (): string => 'custom/rule',
-        'deny'        => null,
+        'apps'                      => [' Admin ', 'web', 42, null],
+        'allow'                     => ['User/Login', 'report/*', false],
+        'fail_closed'               => 0,
+        'identity'                  => ConfigTestIdentityResolver::class,
+        'identity_claim'            => ' uid ',
+        'identity_subject_fallback' => 1,
+        'rule'                      => static fn (): string => 'custom/rule',
+        'deny'                      => null,
     ]);
 
     expect($config->apps)->toBe(['admin', 'web'])
         ->and($config->allow)->toBe(['user/login', 'report/*'])
         ->and($config->failClosed)->toBeFalse()
-        ->and($config->userIdSource)->toBe('session_uid')
+        ->and($config->identity)->toBe(ConfigTestIdentityResolver::class)
+        ->and($config->identityClaim)->toBe('uid')
+        ->and($config->identitySubjectFallback)->toBeTrue()
         ->and($config->ruleResolver)->toBeInstanceOf(Closure::class)
         ->and($config->denyResolver)->toBeNull()
         ->and($config->decisionFor('admin'))->toBe(AppDecision::Authorize)
@@ -66,9 +81,12 @@ it('normalizes middleware lists and decisions', function (): void {
         ->and($config->isAllowed('secret'))->toBeFalse();
 });
 
-it('authorizes every application when middleware apps are empty', function (): void {
-    $config = new MiddlewareConfig(['allow' => ['*']]);
+it('defaults to the JWT identity resolver and rejects invalid resolvers', function (): void {
+    $default = new MiddlewareConfig();
+    $invalid = new MiddlewareConfig(['identity' => 'Not\\A\\Resolver']);
 
-    expect($config->decisionFor('api'))->toBe(AppDecision::Authorize)
-        ->and($config->isAllowed('anything'))->toBeTrue();
+    expect($default->identity)->toBe(JwtIdentityResolver::class)
+        ->and($default->identityClaim)->toBe('user_id')
+        ->and($default->identitySubjectFallback)->toBeFalse()
+        ->and($invalid->identity)->toBe(JwtIdentityResolver::class);
 });

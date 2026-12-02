@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Initearth\auth\service\ConditionParser;
+use Initearth\ThinkAuth\Domain\ConditionParser;
 
 it('normalizes nested parameter keys and string values', function (): void {
     $result = (new ConditionParser())->normalizeParams([

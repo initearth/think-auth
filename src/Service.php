@@ -4,45 +4,92 @@ declare(strict_types=1);
 
 namespace Initearth\auth;
 
-use think\App;
-use think\Service as BaseService;
+use Closure;
+use Initearth\auth\cache\ThinkAuthCache;
 use Initearth\auth\command\Config;
 use Initearth\auth\command\Install;
+use Initearth\auth\config\AuthConfig;
+use Initearth\auth\config\MiddlewareConfig;
+use Initearth\auth\contract\AuthCache;
+use Initearth\auth\contract\ResponseFactory;
+use Initearth\auth\contract\RuleSource;
 use Initearth\auth\middleware\AuthCheck;
-use Initearth\auth\service\Auth;
+use Initearth\auth\response\ThinkResponseFactory;
+use Initearth\auth\service\Auth as AuthService;
+use Initearth\auth\service\AuthContext;
+use Initearth\auth\service\ConditionParser;
+use Initearth\auth\service\RuleRepository;
+use think\App;
+use think\Request;
+use think\Service as BaseService;
 
 /**
- * 认证服务注册入口
+ * ThinkPHP 8.1 原生服务注册入口。
+ *
+ * 只声明容器绑定与命令，不持有任何请求级状态。
  */
 class Service extends BaseService
 {
-    public function __construct(App $app)
-    {
-        parent::__construct($app);
-    }
-
-    /**
-     * 注册配置与认证服务实例
-     */
     public function register(): void
     {
+        /** @var array<string, bool|float|int|string|array<int|string, bool|float|int|string|null>|null> $default */
         $default = require __DIR__ . '/config.php';
-        $config  = (array) $this->app->config->get('auth', []);
+        $raw     = $this->app->config->get('auth', []);
+        $config  = array_replace_recursive($default, is_array($raw) ? $raw : []);
 
-        $this->app->config->set(array_replace_recursive($default, $config), 'auth');
-        $this->app->instance(Auth::class, new Auth($this->app));
+        $this->app->config->set($config, 'auth');
 
-        $this->app->bind(AuthCheck::class, function () {
-            return new AuthCheck(
-                $this->app->make(Auth::class),
-                (array) $this->app->config->get('auth.middleware', [])
-            );
+        // 配置对象：由数组一次性收敛为带类型的不可变状态
+        $this->app->instance(AuthConfig::class, new AuthConfig($config));
+
+        /** @var array<string, bool|float|int|string|array<int|string, bool|float|int|string|null>|Closure|null> $middleware */
+        $middleware = is_array($config['middleware'] ?? null) ? $config['middleware'] : [];
+        $this->app->instance(MiddlewareConfig::class, new MiddlewareConfig($middleware));
+
+        // 接口 → 实现：宿主可覆盖任意绑定以替换缓存、数据源或响应策略
+        $this->app->bind(
+            AuthCache::class,
+            static fn (App $app): AuthCache => new ThinkAuthCache($app->cache)
+        );
+        $this->app->bind(RuleSource::class, RuleRepository::class);
+        $this->app->bind(ResponseFactory::class, ThinkResponseFactory::class);
+
+        // 请求级上下文用工厂绑定，确保每次 make 都是全新实例
+        $this->app->bind(AuthContext::class, static fn (): AuthContext => new AuthContext());
+
+        // 显式声明核心服务的构造过程，门面与容器解析走同一条路径
+        $this->app->bind(AuthService::class, static function (
+            App $app,
+            AuthConfig $config,
+            RuleSource $source,
+            AuthCache $cache,
+            ConditionParser $parser
+        ): AuthService {
+            $request = $app->make('request');
+
+            if (!$request instanceof Request) {
+                throw new \LogicException('think\Request 未正确绑定到容器。');
+            }
+
+            return new AuthService($config, $source, $cache, $parser, $request);
+        });
+
+        $this->app->bind(AuthCheck::class, static function (
+            App $app,
+            MiddlewareConfig $config,
+            AuthCache $cache,
+            ResponseFactory $responses
+        ): AuthCheck {
+            $auth = $app->make(AuthService::class);
+
+            if (!$auth instanceof AuthService) {
+                throw new \LogicException('认证服务未能由容器解析。');
+            }
+
+            return new AuthCheck($auth, $config, $cache, $app, $responses);
         });
     }
 
-    /**
-     * 注册命令行指令
-     */
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
@@ -52,18 +99,14 @@ class Service extends BaseService
             ]);
         }
 
-        // 注册中间件别名，路由中可直接用 'auth'
-        // 宿主应用可能未注册 middleware 服务（精简场景或纯 CLI），做防御处理
         try {
             $middleware = $this->app->middleware ?? null;
 
             if (is_object($middleware) && method_exists($middleware, 'alias')) {
-                $middleware->alias([
-                    'auth' => AuthCheck::class,
-                ]);
+                $middleware->alias(['auth' => AuthCheck::class]);
             }
-        } catch (\Throwable $e) {
-            // middleware 服务不可用时跳过别名注册，不影响认证核心功能
+        } catch (\Throwable) {
+            // 宿主未注册 middleware 服务时跳过别名，核心认证不受影响。
         }
     }
 }

@@ -13,8 +13,10 @@ use think\model\relation\HasOne;
  */
 class RoleUser extends Model
 {
+    /** @var string */
     protected $name = 'auth_role_user';
 
+    /** @var string */
     protected $pk = 'user_id';
 
     /**

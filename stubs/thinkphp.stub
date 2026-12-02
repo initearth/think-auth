@@ -1,0 +1,13 @@
+<?php
+
+namespace think;
+
+/**
+ * ThinkPHP 通过 DbManager::__call() 将连接对象的方法转发到 think\Db 实例。
+ *
+ * @method int execute(string $sql, array<int|string, bool|float|int|string|null> $bind = [])
+ * @method list<array<string, bool|float|int|string|null>> query(string $sql, array<int|string, bool|float|int|string|null> $bind = [])
+ */
+class Db
+{
+}

@@ -10,7 +10,7 @@ use think\console\input\Option;
 use think\console\Output;
 
 /**
- * 发布认证配置文件
+ * 发布认证配置文件。
  */
 class Config extends Command
 {
@@ -24,8 +24,9 @@ class Config extends Command
     protected function execute(Input $input, Output $output): int
     {
         $target = $this->app->getConfigPath() . 'auth.php';
+        $force  = (bool) $input->getOption('force');
 
-        if (is_file($target) && !$input->getOption('force')) {
+        if (is_file($target) && !$force) {
             $output->writeln('<info>Config file already exists: ' . $target . '</info>');
 
             return 0;

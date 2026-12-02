@@ -5,54 +5,55 @@ declare(strict_types=1);
 namespace Initearth\auth\middleware;
 
 use Closure;
-use think\facade\Cache;
+use Initearth\auth\config\MiddlewareConfig;
+use Initearth\auth\contract\AuthCache;
+use Initearth\auth\contract\ResponseFactory;
+use Initearth\auth\enum\AppDecision;
+use Initearth\auth\service\Auth;
+use Initearth\auth\service\AuthContext;
+use think\App;
 use think\Request;
 use think\Response;
-use Initearth\auth\service\Auth;
 
 /**
  * 认证中间件。
  *
- * 默认规则名为 {控制器}/{方法}，用户 ID 来自配置的可信来源。
- * 白名单支持完整匹配与前缀通配；apps 配置可限定只鉴权指定应用。
+ * 全部依赖走构造函数；每个 handle() 创建独立 AuthContext，
+ * 请求结束后随局部变量回收，不污染常驻单例。
  */
-class AuthCheck
+final class AuthCheck
 {
-    protected Auth $auth;
-
-    /** @var array<string, mixed> */
-    protected array $config;
-
-    /**
-     * @param array<string, mixed> $config auth.middleware 配置
-     */
-    public function __construct(Auth $auth, array $config = [])
-    {
-        $this->auth   = $auth;
-        $this->config = $config;
+    public function __construct(
+        private readonly Auth $auth,
+        private readonly MiddlewareConfig $config,
+        private readonly AuthCache $cache,
+        private readonly App $app,
+        private readonly ResponseFactory $responses,
+    ) {
     }
 
     public function handle(Request $request, Closure $next): Response
     {
-        $decision = $this->decideApp($this->resolveAppName($request));
+        $context = new AuthContext();
 
-        if ($decision === 'deny') {
-            return $this->deny($request);
-        }
+        return match ($this->config->decisionFor($this->resolveAppName($request))) {
+            AppDecision::Deny      => $this->deny($request),
+            AppDecision::Skip      => $next($request),
+            AppDecision::Authorize => $this->authorize($request, $next, $context),
+        };
+    }
 
-        if ($decision === 'skip') {
-            return $next($request);
-        }
-
+    private function authorize(Request $request, Closure $next, AuthContext $context): Response
+    {
         $rule = $this->resolveRule($request);
 
-        if ($this->isAllowed($rule)) {
+        if ($this->config->isAllowed($rule)) {
             return $next($request);
         }
 
         $uid = $this->resolveUserId($request);
 
-        if ($uid > 0 && $this->auth->check($rule, $uid)) {
+        if ($uid > 0 && $this->auth->check($rule, $uid, context: $context)) {
             return $next($request);
         }
 
@@ -60,55 +61,9 @@ class AuthCheck
     }
 
     /**
-     * 判断应用是否需要鉴权。
-     *
-     * apps 为空或含 * 时全部鉴权；配置列表后只鉴权列表中的应用，其余放行。
-     *
-     * @param array<int, mixed> $apps
+     * 优先取多应用包写入的 Request::app，其次取 Http::getName()。
      */
-    protected function isAppAllowed(string $appName, array $apps): bool
-    {
-        if ($apps === [] || in_array('*', $apps, true)) {
-            return true;
-        }
-
-        if ($appName === '') {
-            return false;
-        }
-
-        $normalized = array_map('strtolower', array_filter($apps, 'is_string'));
-
-        return in_array($appName, $normalized, true);
-    }
-
-    /**
-     * 应用鉴权决策：auth 需要鉴权，skip 直接放行，deny 拒绝访问。
-     *
-     * 配置了 apps 但无法解析应用名时，按 fail_closed 决定：默认拒绝，
-     * 避免多应用配置失效导致受保护路由全部放行。
-     */
-    protected function decideApp(string $appName): string
-    {
-        $apps = (array) ($this->config['apps'] ?? []);
-
-        if ($apps === [] || in_array('*', $apps, true)) {
-            return 'auth';
-        }
-
-        if ($appName === '') {
-            return ($this->config['fail_closed'] ?? true) ? 'deny' : 'skip';
-        }
-
-        return $this->isAppAllowed($appName, $apps) ? 'auth' : 'skip';
-    }
-
-    /**
-     * 获取当前应用名，适配多应用模式。
-     *
-     * 依次尝试 Request::app 属性（think-multi-app 写入）与 Http::getName()，
-     * 抽离以便测试时替换。
-     */
-    protected function resolveAppName(Request $request): string
+    private function resolveAppName(Request $request): string
     {
         $name = $request->app ?? null;
 
@@ -117,112 +72,50 @@ class AuthCheck
         }
 
         try {
-            $http = app('http');
+            $httpName = $this->app->http->getName();
 
-            if (is_object($http) && method_exists($http, 'getName')) {
-                $name = $http->getName();
-
-                if (is_string($name) && $name !== '') {
-                    return strtolower($name);
-                }
+            if ($httpName !== '') {
+                return strtolower($httpName);
             }
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             // 非多应用场景忽略
         }
 
         return '';
     }
 
-    /**
-     * 生成待校验的规则名。
-     */
-    protected function resolveRule(Request $request): string
+    private function resolveRule(Request $request): string
     {
-        $resolver = $this->config['rule'] ?? null;
+        $resolver = $this->config->ruleResolver;
 
-        if ($resolver instanceof Closure) {
-            return strtolower(trim((string) $resolver($request)));
-        }
-
-        return strtolower(trim($request->controller() . '/' . $request->action()));
+        return strtolower(trim($resolver instanceof Closure
+            ? (string) $resolver($request)
+            : $request->controller() . '/' . $request->action()));
     }
 
     /**
-     * 白名单判断，支持 * 与前缀通配。
+     * 用户 ID 来自闭包或可信缓存键，绝不读取请求参数。
      */
-    protected function isAllowed(string $rule): bool
+    private function resolveUserId(Request $request): int
     {
-        foreach ((array) ($this->config['allow'] ?? []) as $allow) {
-            $allow = strtolower(trim((string) $allow));
+        $source = $this->config->userIdSource;
 
-            if ($allow === '') {
-                continue;
-            }
+        $value = $source instanceof Closure
+            ? $source($request)
+            : ($source === '' ? null : $this->cache->value($source));
 
-            if ($allow === '*') {
-                return true;
-            }
-
-            if ($allow === $rule) {
-                return true;
-            }
-
-            if (str_ends_with($allow, '*') && str_starts_with($rule, rtrim($allow, '*'))) {
-                return true;
-            }
-        }
-
-        return false;
+        return match (true) {
+            is_bool($value), is_float($value), is_int($value), is_string($value) => (int) $value,
+            default                                                             => 0,
+        };
     }
 
-    /**
-     * 获取用户 ID。
-     *
-     * user_id 为闭包时调用闭包；为字符串时作为 Cache 键名。
-     * 不从请求参数读取，避免客户端伪造用户 ID。
-     */
-    protected function resolveUserId(Request $request): int
+    private function deny(Request $request): Response
     {
-        $source = $this->config['user_id'] ?? 'uid';
+        $resolver = $this->config->denyResolver;
 
-        if ($source instanceof Closure) {
-            return (int) $source($request);
-        }
-
-        return $this->resolveUserIdFromCache($source);
-    }
-
-    /**
-     * 按配置的键名从 Cache 读取用户 ID
-     */
-    protected function resolveUserIdFromCache(mixed $source): int
-    {
-        if (is_string($source) && $source !== '') {
-            return (int) $this->cacheGet($source, 0);
-        }
-
-        return 0;
-    }
-
-    /**
-     * 读取缓存值，抽离以便测试时替换
-     */
-    protected function cacheGet(string $key, mixed $default = null): mixed
-    {
-        return Cache::get($key, $default);
-    }
-
-    /**
-     * 未授权响应。
-     */
-    protected function deny(Request $request): Response
-    {
-        $deny = $this->config['deny'] ?? null;
-
-        if ($deny instanceof Closure) {
-            return $deny($request);
-        }
-
-        return response('403 未授权访问', 403);
+        return $resolver instanceof Closure
+            ? $this->responses->create($resolver, $request)
+            : $this->responses->forbidden('403 未授权访问');
     }
 }

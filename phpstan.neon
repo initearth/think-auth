@@ -1,0 +1,13 @@
+parameters:
+    level: 9
+    paths:
+        - src
+    tmpDir: build/phpstan
+    stubFiles:
+        - stubs/thinkphp.stub
+    typeAliases:
+        AuthScalar: 'bool|float|int|string|null'
+        AuthParam: 'AuthScalar|array<string, AuthScalar>'
+        AuthParamInput: 'AuthScalar|array<int|string, AuthScalar|array<int|string, AuthScalar>>'
+    parallel:
+        maximumNumberOfProcesses: 4

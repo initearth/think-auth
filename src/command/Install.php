@@ -9,7 +9,7 @@ use think\console\Input;
 use think\console\Output;
 
 /**
- * 初始化认证数据表
+ * 初始化认证数据表。
  */
 class Install extends Command
 {
@@ -25,11 +25,15 @@ class Install extends Command
 
         if (!is_file($file)) {
             $output->writeln('<error>SQL file not found: ' . $file . '</error>');
+
             return 1;
         }
 
-        $connection = (string) $this->app->config->get('database.default', 'mysql');
-        $prefix     = (string) $this->app->config->get('database.connections.' . $connection . '.prefix', '');
+        $connection = $this->app->config->get('database.default', 'mysql');
+        $connection = is_string($connection) && $connection !== '' ? $connection : 'mysql';
+
+        $prefix = $this->app->config->get('database.connections.' . $connection . '.prefix', '');
+        $prefix = is_string($prefix) ? $prefix : '';
         $sql        = (string) file_get_contents($file);
 
         $lines = preg_split('/\r\n|\n|\r/', $sql) ?: [];
@@ -41,22 +45,19 @@ class Install extends Command
             $this->app->db->execute(str_replace('__PREFIX__', $prefix, $statement));
         }
 
-        // 已存在的表不会因 CREATE TABLE IF NOT EXISTS 补上外键，这里幂等补充
         $this->ensureForeignKeys($prefix, $output);
 
         $output->writeln('<info>Auth tables installed, prefix: ' . ($prefix === '' ? '(none)' : $prefix) . '</info>');
+
         return 0;
     }
 
     /**
-     * 为可能已存在的表补充外键约束（幂等）。
-     * 仅 MySQL 的 information_schema 可用时执行，其余数据库由建表语句保证。
-     *
-     * @param string $prefix
-     * @return void
+     * 幂等补充外键。仅 MySQL 的 information_schema 可用时执行。
      */
     protected function ensureForeignKeys(string $prefix, Output $output): void
     {
+        /** @var list<array{table: string, constraint: string, sql: string}> $keys */
         $keys = [
             [
                 'table'      => $prefix . 'auth_role_user',
@@ -89,7 +90,6 @@ class Install extends Command
                 $this->app->db->execute(str_replace('__PREFIX__', $prefix, $key['sql']));
                 $output->writeln('<info>Foreign key added: ' . $key['constraint'] . '</info>');
             } catch (\Throwable $e) {
-                // 非 MySQL 或无权限访问 information_schema 时跳过，建表语句已尽力保证
                 $output->writeln('<comment>Skip foreign key ' . $key['constraint'] . ': ' . $e->getMessage() . '</comment>');
             }
         }

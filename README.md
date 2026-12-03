@@ -94,10 +94,10 @@ return [
 
 ## 使用认证服务
 
-推荐显式注入 `Initearth\auth\service\Auth`。服务本身无状态，可安全注入长生命周期对象。
+推荐显式注入 `Initearth\ThinkAuth\Auth`。服务本身无状态，可安全注入长生命周期对象。
 
 ```php
-use Initearth\auth\service\Auth;
+use Initearth\ThinkAuth\Auth;
 
 final class SomeService
 {
@@ -115,7 +115,7 @@ final class SomeService
 如果项目使用 ThinkPHP 门面，也可以选择：
 
 ```php
-use Initearth\auth\facade\Auth as AuthFacade;
+use Initearth\ThinkAuth\facade\Auth as AuthFacade;
 
 AuthFacade::check('user/index', 1);
 AuthFacade::roleIds(1);
@@ -126,9 +126,9 @@ AuthFacade::roleIds(1);
 ### 权限判断
 
 ```php
-use Initearth\auth\enum\AuthType;
-use Initearth\auth\enum\CheckMode;
-use Initearth\auth\enum\RuleRelation;
+use Initearth\ThinkAuth\enum\AuthType;
+use Initearth\ThinkAuth\enum\CheckMode;
+use Initearth\ThinkAuth\enum\RuleRelation;
 
 $auth->check('user/index', $uid);
 
@@ -177,7 +177,7 @@ $auth->hasAllRoles($uid, [2, 3]);
 也可以使用值对象：
 
 ```php
-use Initearth\auth\value\RoleSet;
+use Initearth\ThinkAuth\value\RoleSet;
 
 $auth->hasAllRoles($uid, new RoleSet([2, '编辑']));
 ```
@@ -187,7 +187,7 @@ $auth->hasAllRoles($uid, new RoleSet([2, '编辑']));
 `AuthContext` 保存单次请求内的规则、索引和用户数据缓存。默认每次 `check()` 都会创建独立上下文；同一请求多次校验时显式复用：
 
 ```php
-use Initearth\auth\service\AuthContext;
+use Initearth\ThinkAuth\auth\AuthContext;
 
 $context = new AuthContext();
 
@@ -200,7 +200,7 @@ $auth->hasRole($uid, '编辑', $context);
 
 ## 认证中间件
 
-中间件类为 `Initearth\auth\middleware\AuthCheck`，服务注册时会绑定别名 `auth`。
+中间件类为 `Initearth\ThinkAuth\adapter\think\AuthCheck`，服务注册时会绑定别名 `auth`。
 
 ```php
 use think\facade\Route;
@@ -213,7 +213,7 @@ Route::group('admin', function () {
 更推荐直接使用类名：
 
 ```php
-use Initearth\auth\middleware\AuthCheck;
+use Initearth\ThinkAuth\adapter\think\AuthCheck;
 use think\facade\Route;
 
 Route::get('user/index', 'admin/user/index')
@@ -225,7 +225,7 @@ Route::get('user/index', 'admin/user/index')
 ```php
 // app/middleware.php
 return [
-    \Initearth\auth\middleware\AuthCheck::class,
+    \Initearth\ThinkAuth\adapter\think\AuthCheck::class,
 ];
 ```
 
@@ -366,9 +366,9 @@ $auth->clearCache($uid, AuthType::Cached); // 只清理 auth_type = 2 分组
 扩展通过容器契约解耦，可在宿主服务中覆盖任意绑定：
 
 ```php
-use Initearth\auth\contract\AuthCache;
-use Initearth\auth\contract\ResponseFactory;
-use Initearth\auth\contract\RuleSource;
+use Initearth\ThinkAuth\contract\AuthCache;
+use Initearth\ThinkAuth\contract\ResponseFactory;
+use Initearth\ThinkAuth\contract\RuleSource;
 
 $this->app->bind(RuleSource::class, MyRuleSource::class);
 $this->app->bind(AuthCache::class, MyAuthCache::class);
@@ -385,21 +385,42 @@ $this->app->bind(ResponseFactory::class, MyResponseFactory::class);
 
 ## 架构
 
+目录与命名参考 `topthink/think-orm`：根级主类使用 PascalCase，子系统使用小写目录，契约、枚举与值对象分层存放。
+
+```text
+src/
+├── Auth.php                  主认证服务
+├── Service.php               ThinkPHP 服务注册
+├── config.php                默认配置
+├── adapter/think/            ThinkPHP 适配层：Cache / Response / AuthCheck
+├── auth/                     AuthContext / ConditionParser / RuleRepository
+├── command/                  auth:config / auth:install
+├── config/                   AuthConfig / MiddlewareConfig
+├── contract/                 AuthCache / RuleSource / ResponseFactory
+├── database/auth.sql
+├── enum/
+├── facade/Auth.php
+├── model/
+└── value/
+```
+
 - `Auth` 无状态，业务不依赖全局助手或静态服务。
 - `AuthContext` 显式持有请求级缓存，适合 Think-Swoole 常驻 worker。
 - `AuthConfig`、`MiddlewareConfig` 在构造时完成类型归一化。
 - `RuleName`、`RoleSet` 为不可变值对象。
 - `ConditionParser` 为纯函数式解析器。
-- 门面 `Initearth\auth\facade\Auth` 可选，仅做容器转发。
+- 门面 `Initearth\ThinkAuth\facade\Auth` 可选，仅做容器转发。
 
 ## 测试
 
 ```bash
 composer validate --no-check-publish
 composer qa              # PHPStan + Pest
-composer test            # 结构验证 + 真实框架集成测试 + Pest
+composer test            # 全部 Pest 测试
+composer test:unit       # tests/auth
+composer test:structure  # tests/structure
+composer test:integration  # tests/integration
 composer phpstan
-composer test:pest
 ```
 
 CI 在 PHP 8.4 上执行 Composer 校验、PHPStan Level 9 与 Pest。

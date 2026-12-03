@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Initearth\auth\model;
+namespace Initearth\ThinkAuth\model;
 
 use think\Model;
 use think\model\relation\HasMany;

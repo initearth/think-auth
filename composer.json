@@ -16,7 +16,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Initearth\\auth\\": "src/"
+            "Initearth\\ThinkAuth\\": "src/"
         },
         "exclude-from-classmap": [
             "/tests/"
@@ -24,13 +24,13 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Initearth\\auth\\tests\\": "tests/"
+            "Initearth\\ThinkAuth\\Tests\\": "tests/"
         }
     },
     "extra": {
         "think": {
             "services": [
-                "Initearth\\auth\\Service"
+                "Initearth\\ThinkAuth\\Service"
             ],
             "config": {
                 "auth": "src/config.php"
@@ -44,13 +44,10 @@
         }
     },
     "scripts": {
-        "test": [
-            "@php tests/verify.php",
-            "@php tests/integration.php",
-            "@test:pest"
-        ],
-        "test:unit": "@php tests/verify.php",
-        "test:integration": "@php tests/integration.php",
+        "test": "@test:pest",
+        "test:unit": "vendor/bin/pest --testsuite=Auth",
+        "test:structure": "vendor/bin/pest --testsuite=Structure",
+        "test:integration": "vendor/bin/pest --testsuite=Integration",
         "test:pest": "vendor/bin/pest",
         "phpstan": "vendor/bin/phpstan analyse --no-progress",
         "qa": [

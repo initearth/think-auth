@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Initearth\auth;
+namespace Initearth\ThinkAuth;
 
 use Closure;
-use Initearth\auth\cache\ThinkAuthCache;
-use Initearth\auth\command\Config;
-use Initearth\auth\command\Install;
-use Initearth\auth\config\AuthConfig;
-use Initearth\auth\config\MiddlewareConfig;
-use Initearth\auth\contract\AuthCache;
-use Initearth\auth\contract\ResponseFactory;
-use Initearth\auth\contract\RuleSource;
-use Initearth\auth\middleware\AuthCheck;
-use Initearth\auth\response\ThinkResponseFactory;
-use Initearth\auth\service\Auth as AuthService;
-use Initearth\auth\service\AuthContext;
-use Initearth\auth\service\ConditionParser;
-use Initearth\auth\service\RuleRepository;
+use Initearth\ThinkAuth\adapter\think\Cache;
+use Initearth\ThinkAuth\command\Config;
+use Initearth\ThinkAuth\command\Install;
+use Initearth\ThinkAuth\config\AuthConfig;
+use Initearth\ThinkAuth\config\MiddlewareConfig;
+use Initearth\ThinkAuth\contract\AuthCache;
+use Initearth\ThinkAuth\contract\ResponseFactory;
+use Initearth\ThinkAuth\contract\RuleSource;
+use Initearth\ThinkAuth\adapter\think\AuthCheck;
+use Initearth\ThinkAuth\adapter\think\Response;
+use Initearth\ThinkAuth\Auth as AuthService;
+use Initearth\ThinkAuth\auth\AuthContext;
+use Initearth\ThinkAuth\auth\ConditionParser;
+use Initearth\ThinkAuth\auth\RuleRepository;
 use think\App;
 use think\Request;
 use think\Service as BaseService;
@@ -49,10 +49,10 @@ class Service extends BaseService
         // 接口 → 实现：宿主可覆盖任意绑定以替换缓存、数据源或响应策略
         $this->app->bind(
             AuthCache::class,
-            static fn (App $app): AuthCache => new ThinkAuthCache($app->cache)
+            static fn (App $app): AuthCache => new Cache($app->cache)
         );
         $this->app->bind(RuleSource::class, RuleRepository::class);
-        $this->app->bind(ResponseFactory::class, ThinkResponseFactory::class);
+        $this->app->bind(ResponseFactory::class, Response::class);
 
         // 请求级上下文用工厂绑定，确保每次 make 都是全新实例
         $this->app->bind(AuthContext::class, static fn (): AuthContext => new AuthContext());

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Initearth\auth\command;
+namespace Initearth\ThinkAuth\command;
 
 use think\console\Command;
+use think\db\PDOConnection;
 use think\console\Input;
 use think\console\Output;
 
@@ -17,6 +18,14 @@ class Install extends Command
     {
         $this->setName('auth:install')
             ->setDescription('Create the auth tables');
+    }
+
+    private function connection(): PDOConnection
+    {
+        /** @var PDOConnection $connection */
+        $connection = $this->app->db->connect();
+
+        return $connection;
     }
 
     protected function execute(Input $input, Output $output): int
@@ -42,7 +51,7 @@ class Install extends Command
         $statements = array_filter(array_map('trim', explode(';', implode("\n", $lines))));
 
         foreach ($statements as $statement) {
-            $this->app->db->execute(str_replace('__PREFIX__', $prefix, $statement));
+            $this->connection()->execute(str_replace('__PREFIX__', $prefix, $statement));
         }
 
         $this->ensureForeignKeys($prefix, $output);
@@ -78,7 +87,7 @@ class Install extends Command
 
         foreach ($keys as $key) {
             try {
-                $exists = $this->app->db->query(
+                $exists = $this->connection()->query(
                     'SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = ? LIMIT 1',
                     [$key['table'], $key['constraint']]
                 );
@@ -87,7 +96,7 @@ class Install extends Command
                     continue;
                 }
 
-                $this->app->db->execute(str_replace('__PREFIX__', $prefix, $key['sql']));
+                $this->connection()->execute(str_replace('__PREFIX__', $prefix, $key['sql']));
                 $output->writeln('<info>Foreign key added: ' . $key['constraint'] . '</info>');
             } catch (\Throwable $e) {
                 $output->writeln('<comment>Skip foreign key ' . $key['constraint'] . ': ' . $e->getMessage() . '</comment>');

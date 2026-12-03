@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+use Initearth\ThinkAuth\config\AuthConfig;
+use Initearth\ThinkAuth\enum\AuthType;
+
+it('normalizes typed auth configuration', function (): void {
+    $config = new AuthConfig([
+        'auth_on'           => 0,
+        'auth_type'         => 2,
+        'auth_user'         => 42,
+        'auth_user_pk'      => 'uuid',
+        'auth_super_admins' => ['7', 9, 'x'],
+        'auth_cache_prefix' => ' tenant__',
+        'auth_cache_ttl'    => -5,
+    ]);
+
+    expect($config->enabled)->toBeFalse()
+        ->and($config->type)->toBe(AuthType::Cached)
+        ->and($config->userTable)->toBe('42')
+        ->and($config->userPrimaryKey)->toBe('uuid')
+        ->and($config->superAdmins)->toBe([7, 9, 0])
+        ->and($config->cachePrefix)->toBe('tenant')
+        ->and($config->cacheKeyBase)->toBe('tenant')
+        ->and($config->cacheTtl)->toBe(0)
+        ->and($config->isSuperAdmin(9))->toBeTrue()
+        ->and($config->isSuperAdmin(8))->toBeFalse();
+});
+
+it('uses safe auth configuration defaults', function (): void {
+    $config = new AuthConfig();
+
+    expect($config->enabled)->toBeTrue()
+        ->and($config->type)->toBe(AuthType::Realtime)
+        ->and($config->userTable)->toBe('member')
+        ->and($config->userPrimaryKey)->toBe('id')
+        ->and($config->superAdmins)->toBe([])
+        ->and($config->cachePrefix)->toBe('')
+        ->and($config->cacheTtl)->toBe(0);
+});

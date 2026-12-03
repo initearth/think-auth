@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Initearth\auth\command;
+namespace Initearth\ThinkAuth\command;
 
 use think\console\Command;
 use think\console\Input;

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增可选的 `Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory`，宿主可在已安装 `think-response` 时把认证拒绝响应接入统一业务码与枚举文案；`think-auth` 本身不新增运行时依赖。
+
 ### Fixed
 
 - 修正 `auth_type = 2` 时 `check()` / `rules()` 默认使用 `Realtime` 缓存分组，导致按文档调用 `clearCache($uid, AuthType::Cached)` 清不掉实际缓存的问题。

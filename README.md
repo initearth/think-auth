@@ -384,6 +384,19 @@ $this->app->bind(ResponseFactory::class, MyResponseFactory::class);
 | `AuthCache` | 规则列表、键索引、标量值、缓存删除 |
 | `ResponseFactory` | 创建拒绝响应 |
 
+### 接入 think-response（可选）
+
+项目已使用 `think-response` 时，可把拒绝响应接入统一业务码与枚举文案，无需修改 `think-auth` 的依赖：
+
+```php
+use Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory as ThinkResponseFactory;
+use Initearth\ThinkAuth\contract\ResponseFactory;
+
+$this->app->bind(ResponseFactory::class, ThinkResponseFactory::class);
+```
+
+适配器使用 `ResponseCode::FORBIDDEN`（`403000`）调用 `Initearth\ThinkResponse\Response::error()`。宿主需自行安装 `think-response ^9.0` 并注册其服务；未安装时不要绑定该适配器。详见 [统一响应集成](docs/guide/response-integration.md)。
+
 ## 架构
 
 目录与命名参考 `topthink/think-orm`：根级主类使用 PascalCase，子系统使用小写目录，契约、枚举与值对象分层存放。
@@ -394,6 +407,7 @@ src/
 ├── Service.php               ThinkPHP 服务注册
 ├── config.php                默认配置
 ├── adapter/think/            ThinkPHP 适配层：Cache / Response / AuthCheck
+├── adapter/thinkresponse/    可选：think-response 拒绝响应桥接
 ├── auth/                     AuthContext / ConditionParser / RuleRepository
 ├── command/                  auth:config / auth:install
 ├── config/                   AuthConfig / MiddlewareConfig

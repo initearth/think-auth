@@ -85,6 +85,7 @@ export default {
           { text: 'URL 参数认证', link: '/guide/url-params' },
           { text: '缓存', link: '/guide/cache' },
           { text: '配置参考', link: '/guide/configuration' },
+          { text: '统一响应集成', link: '/guide/response-integration' },
         ],
       },
       {

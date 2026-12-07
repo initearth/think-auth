@@ -7,5 +7,9 @@ parameters:
         AuthScalar: 'bool|float|int|string|null'
         AuthParam: 'AuthScalar|array<string, AuthScalar>'
         AuthParamInput: 'AuthScalar|array<int|string, AuthScalar|array<int|string, AuthScalar>>'
+    ignoreErrors:
+        -
+            identifier: class.notFound
+            path: src/adapter/thinkresponse/*
     parallel:
         maximumNumberOfProcesses: 4

@@ -81,18 +81,35 @@ final class AuthContext
 
     public function forget(int $uid, ?int $type): void
     {
-        $prefix = $uid . ':';
-
         foreach (array_keys($this->ruleLists) as $key) {
-            if (str_starts_with($key, $prefix)) {
-                unset($this->ruleLists[$key], $this->indices[$key . ':index']);
+            if ($this->isUserKey($key, $uid, $type, false)) {
+                unset($this->ruleLists[$key]);
+            }
+        }
+
+        foreach (array_keys($this->indices) as $key) {
+            if ($this->isUserKey($key, $uid, $type, true)) {
+                unset($this->indices[$key]);
             }
         }
 
         unset($this->roleIds[$uid], $this->roleRecords[$uid], $this->users[$uid]);
+    }
 
-        if ($type !== null) {
-            unset($this->indices[$prefix . $type . ':index']);
+    private function isUserKey(string $key, int $uid, ?int $type, bool $index): bool
+    {
+        $uidPattern = preg_quote((string) $uid, '/');
+        $suffix     = $index ? ':index' : '';
+
+        foreach ([
+            '/_auth_list_' . $uidPattern . ':(\d+)' . $suffix . '$/',
+            '/^' . $uidPattern . ':(\d+)' . $suffix . '$/',
+        ] as $pattern) {
+            if (preg_match($pattern, $key, $matches) === 1) {
+                return $type === null || (int) $matches[1] === $type;
+            }
         }
+
+        return false;
     }
 }

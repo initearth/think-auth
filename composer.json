@@ -10,6 +10,11 @@
         "permission",
         "access-control"
     ],
+    "support": {
+        "issues": "https://github.com/initearth/think-auth/issues",
+        "source": "https://github.com/initearth/think-auth/tree/main",
+        "docs": "https://initearth.github.io/think-auth/"
+    },
     "require": {
         "php": "^8.4",
         "topthink/framework": "^8.1"
@@ -49,14 +54,13 @@
         "test:structure": "vendor/bin/pest --testsuite=Structure",
         "test:integration": "vendor/bin/pest --testsuite=Integration",
         "test:pest": "vendor/bin/pest",
-        "phpstan": "vendor/bin/phpstan analyse --no-progress",
+        "phpstan": "vendor/bin/phpstan analyse --no-progress --memory-limit=512M",
         "qa": [
             "@phpstan",
             "@test:pest"
         ]
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
     "require-dev": {
         "pestphp/pest": "^3.8",
         "phpstan/phpstan": "^2.1"

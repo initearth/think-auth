@@ -58,8 +58,8 @@ final class ConditionParser
     /**
      * 请求参数是否覆盖规则要求的全部参数。
      *
-     * @param array<string, bool|float|int|string|null|array<int|string, bool|float|int|string|null>> $request
-     * @param array<string, bool|float|int|string|null|array<int|string, bool|float|int|string|null>> $param
+     * @param array<string, AuthParamInput> $request
+     * @param array<string, AuthParamInput> $param
      */
     public function matches(array $request, array $param): bool
     {
@@ -68,12 +68,41 @@ final class ConditionParser
                 return false;
             }
 
-            if (self::stringify($request[$key]) !== self::stringify($value)) {
+            if (!$this->matchesValue($request[$key], $value)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * @param AuthParamInput $request
+     * @param AuthParamInput $param
+     */
+    private function matchesValue(bool|float|int|string|array|null $request, bool|float|int|string|array|null $param): bool
+    {
+        if (is_array($request) || is_array($param)) {
+            if (!is_array($request) || !is_array($param)) {
+                return false;
+            }
+
+            foreach ($param as $key => $value) {
+                $key = (string) $key;
+
+                if (!array_key_exists($key, $request)) {
+                    return false;
+                }
+
+                if (!$this->matchesValue($request[$key], $value)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return (string) $request === (string) $param;
     }
 
     /**
@@ -337,13 +366,5 @@ final class ConditionParser
     private function isBoundary(string $condition, int $index): bool
     {
         return $index < 0 || $index >= strlen($condition) || ctype_space($condition[$index]);
-    }
-
-    /**
-     * @param bool|float|int|string|null|array<int|string, bool|float|int|string|null> $value
-     */
-    private static function stringify(bool|float|int|string|null|array $value): string
-    {
-        return is_array($value) ? '' : (string) $value;
     }
 }

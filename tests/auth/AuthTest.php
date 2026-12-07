@@ -10,6 +10,7 @@ use Initearth\ThinkAuth\enum\CheckMode;
 use Initearth\ThinkAuth\enum\RuleRelation;
 use Initearth\ThinkAuth\Auth;
 use Initearth\ThinkAuth\auth\ConditionParser;
+use Initearth\ThinkAuth\value\RoleSet;
 use think\Request;
 
 it('checks rules with normalized request parameters', function (): void {
@@ -72,4 +73,104 @@ it('reads cached rule lists without touching the data source', function (): void
     );
 
     expect($auth->rules(9, AuthType::Cached))->toBe(['cached/rule']);
+});
+
+it('uses the configured auth type as the default cache group', function (): void {
+    $source = $this->createMock(RuleSource::class);
+    $source->method('roleIds')->willReturn([1]);
+    $source->method('activeRules')->willReturn([
+        ['name' => 'user/index', 'condition' => ''],
+    ]);
+
+    $cache = $this->createMock(AuthCache::class);
+    $cache->method('ruleList')->willReturn(null);
+    $cache->method('keyIndex')->willReturn([]);
+    $cache->expects($this->once())
+        ->method('putRuleList')
+        ->with('tenant_auth_list_9:2', ['user/index'], 0);
+
+    $auth = new Auth(
+        new AuthConfig(['auth_type' => 2, 'auth_cache_prefix' => 'tenant_']),
+        $source,
+        $cache,
+        new ConditionParser(),
+        new Request()
+    );
+
+    expect($auth->check('user/index', 9))->toBeTrue();
+});
+
+it('does not authorize mismatched nested rule parameters', function (): void {
+    $source = $this->createMock(RuleSource::class);
+    $source->method('roleIds')->willReturn([1]);
+    $source->method('activeRules')->willReturn([
+        ['name' => 'post/index?level[admin]=1', 'condition' => ''],
+    ]);
+
+    $cache = $this->createMock(AuthCache::class);
+    $cache->method('ruleList')->willReturn(null);
+
+    $request = (new Request())->withGet(['level' => ['admin' => '0']]);
+
+    $auth = new Auth(new AuthConfig(), $source, $cache, new ConditionParser(), $request);
+
+    expect($auth->check('post/index?level[admin]=1', 42))->toBeFalse();
+});
+
+it('checks role sets by id and title', function (): void {
+    $source = $this->createMock(RuleSource::class);
+    $source->method('roleIds')->willReturn([2, 3]);
+    $source->method('roleRecords')->willReturn([
+        ['id' => 2, 'title' => '编辑'],
+        ['id' => 3, 'title' => '运营'],
+    ]);
+
+    $cache = $this->createMock(AuthCache::class);
+    $auth  = new Auth(new AuthConfig(), $source, $cache, new ConditionParser(), new Request());
+
+    set_error_handler(static fn (): bool => true);
+
+    try {
+        $roles = $auth->roles(1, 'title');
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($auth->hasRole(1, 2))->toBeTrue()
+        ->and($auth->hasRole(1, '编辑'))->toBeTrue()
+        ->and($auth->hasAnyRole(1, [7, 3]))->toBeTrue()
+        ->and($auth->hasAnyRole(1, new RoleSet([7, 8])))->toBeFalse()
+        ->and($auth->hasAllRoles(1, new RoleSet([2, '运营'])))->toBeTrue()
+        ->and($auth->hasAllRoles(1, []))->toBeFalse()
+        ->and($roles)->toBe(['编辑', '运营']);
+});
+
+it('clears every cached group for a user', function (): void {
+    $cache = $this->createMock(AuthCache::class);
+    $cache->method('keyIndex')
+        ->with('tenant_auth_keys_9')
+        ->willReturn(['tenant_auth_list_9:1', 'tenant_auth_list_9:2']);
+
+    $forgotten = [];
+    $cache->method('forget')->willReturnCallback(
+        static function (string $key) use (&$forgotten): void {
+            $forgotten[] = $key;
+        }
+    );
+
+    $auth = new Auth(
+        new AuthConfig(['auth_cache_prefix' => 'tenant_']),
+        $this->createMock(RuleSource::class),
+        $cache,
+        new ConditionParser(),
+        new Request()
+    );
+
+    $auth->clearCache(9);
+
+    expect($forgotten)->toBe([
+        'tenant_auth_list_9:1',
+        'tenant_auth_list_9:2',
+        'tenant_auth_keys_9',
+    ]);
 });

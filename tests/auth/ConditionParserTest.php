@@ -24,6 +24,16 @@ it('matches request parameters against rule parameters', function (): void {
         ->and($parser->matches([], ['field' => 'value']))->toBeFalse();
 });
 
+it('matches nested rule parameters recursively', function (): void {
+    $parser = new ConditionParser();
+
+    expect($parser->matches(['level' => ['admin' => '1']], ['level' => ['admin' => '1']]))->toBeTrue()
+        ->and($parser->matches(['level' => ['admin' => '0']], ['level' => ['admin' => '1']]))->toBeFalse()
+        ->and($parser->matches(['level' => ['guest' => '1']], ['level' => ['admin' => '1']]))->toBeFalse()
+        ->and($parser->matches(['level' => '1'], ['level' => ['admin' => '1']]))->toBeFalse()
+        ->and($parser->matches(['level' => ['admin' => 1]], ['level' => ['admin' => '1']]))->toBeTrue();
+});
+
 it('evaluates boolean conditions with grouping and quoted values', function (): void {
     $parser = new ConditionParser();
     $user   = ['age' => 30, 'status' => 1, 'name' => 'alice'];

@@ -26,7 +26,7 @@ __construct(
 check(
     string|array $names,
     int $uid,
-    AuthType $type = AuthType::Realtime,
+    ?AuthType $type = null,
     CheckMode $mode = CheckMode::Url,
     RuleRelation $relation = RuleRelation::Any,
     ?AuthContext $context = null
@@ -34,7 +34,7 @@ check(
 ```
 
 - 字符串 `$names` 按逗号拆分；数组元素转字符串并去除首尾空白。
-- `AuthType` 决定缓存分组；是否启用共享缓存由 `auth_type` 配置决定。
+- `AuthType` 指定缓存分组；不传时跟随 `auth_type` 配置，是否启用共享缓存也由该配置决定。
 - `CheckMode::Url` 读取当前请求的 GET 参数；`CheckMode::Node` 不读取。
 - `RuleRelation::Any` 满足任一规则即通过；`RuleRelation::All` 要求全部规则通过。
 - `auth_on = 0` 或 UID 在 `auth_super_admins` 中时直接返回 `true`。
@@ -53,7 +53,7 @@ $auth->check('user/index', $uid, AuthType::Cached, CheckMode::Node);
 ## 规则与角色查询
 
 ```php
-rules(int $uid, AuthType $type = AuthType::Realtime, ?AuthContext $context = null): array
+rules(int $uid, ?AuthType $type = null, ?AuthContext $context = null): array
 // list<string>
 
 roleRecords(int $uid, ?AuthContext $context = null): array

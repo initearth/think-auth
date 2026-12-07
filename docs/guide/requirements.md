@@ -9,6 +9,7 @@ description: think-auth 运行所需的 PHP、ThinkPHP、数据库与缓存环�
 | 依赖 | 要求 | 说明 |
 | --- | --- | --- |
 | PHP | `^8.4` | 使用枚举、属性钩子与只读属性等语言特性 |
+| PHP 扩展 | `pdo` 及目标数据库驱动（MySQL 为 `pdo_mysql`） | `auth:install` 通过 PDO 执行建表语句 |
 | topthink/framework | `^8.1` | ThinkPHP 8.1 服务发现与容器机制 |
 | MySQL | 8+ | 安装命令使用 MySQL 建表语法，外键补充依赖 `information_schema` |
 

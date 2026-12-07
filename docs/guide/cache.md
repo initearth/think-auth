@@ -16,6 +16,7 @@ description: think-auth 的规则缓存键、失效方式与请求级上下文�
 ```
 
 - `auth_type = 1`：实时查询，不读写共享缓存。
+- `check()` / `rules()` 不传 `$type` 时会自动使用配置的 `auth_type`，无需手动传 `AuthType::Cached`。
 - `auth_cache_prefix`：缓存键前缀，多应用或多租户应分别设置。
 - `auth_cache_ttl`：缓存秒数，`0` 使用缓存驱动默认策略。
 

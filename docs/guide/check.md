@@ -39,7 +39,7 @@ AuthFacade::roleIds(1);
 check(
     string|array $names,
     int $uid,
-    AuthType $type = AuthType::Realtime,
+    ?AuthType $type = null,
     CheckMode $mode = CheckMode::Url,
     RuleRelation $relation = RuleRelation::Any,
     ?AuthContext $context = null
@@ -47,7 +47,7 @@ check(
 ```
 
 - `$names`：规则名。字符串中的逗号会拆成多个规则；数组元素会转成字符串并去除首尾空白。
-- `$type`：规则列表的缓存分组，是否启用缓存由 `auth_type` 配置决定。
+- `$type`：规则列表的缓存分组；不传时跟随 `auth_type` 配置，是否启用缓存也由该配置决定。
 - `$mode`：`CheckMode::Url` 同时校验规则名与 GET 参数；`CheckMode::Node` 只校验规则名。
 - `$relation`：`RuleRelation::Any` 满足任一规则；`RuleRelation::All` 要求全部规则通过。
 - `$context`：请求级上下文，同一请求多次校验时建议复用。

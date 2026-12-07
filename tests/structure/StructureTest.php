@@ -31,8 +31,10 @@ it('keeps PSR-4 and ThinkPHP integration metadata aligned', function (): void {
         ->and($composer['autoload-dev']['psr-4']['Initearth\\ThinkAuth\\Tests\\'] ?? null)->toBe('tests/')
         ->and($composer['extra']['think']['services'] ?? [])->toContain(Service::class)
         ->and($composer['extra']['think']['config']['auth'] ?? null)->toBe('src/config.php')
+        ->and($composer['support']['docs'] ?? null)->toBe('https://initearth.github.io/think-auth/')
         ->and($composer['config']['sort-packages'] ?? false)->toBeTrue()
-        ->and(isset($composer['autoload']['files']))->toBeFalse();
+        ->and(isset($composer['autoload']['files']))->toBeFalse()
+        ->and(isset($composer['prefer-stable']))->toBeFalse();
 });
 
 it('uses the think-orm style source layout', function (): void {
@@ -71,6 +73,7 @@ it('uses the think-orm style source layout', function (): void {
         'tests/Pest.php',
         'phpunit.xml',
         'README.md',
+        'CHANGELOG.md',
         'LICENSE',
     ];
 
@@ -129,5 +132,21 @@ it('keeps the SQL schema complete', function (): void {
 
     foreach (['auth_rule', 'auth_role', 'auth_role_user', 'auth_role_rule'] as $table) {
         $this->assertStringContainsString('__PREFIX__' . $table, $sql);
+    }
+});
+
+it('keeps every configured test directory present', function (): void {
+    $root   = dirname(__DIR__, 2);
+    $config = (string) file_get_contents($root . '/phpunit.xml');
+
+    preg_match_all('#<directory suffix="Test\.php">([^<]+)</directory>#', $config, $matches);
+
+    expect($matches[1])->not->toBeEmpty();
+
+    foreach ($matches[1] as $path) {
+        $directory = $root . '/' . $path;
+
+        $this->assertDirectoryExists($directory);
+        $this->assertNotEmpty(glob($directory . '/*Test.php') ?: []);
     }
 });

@@ -5,6 +5,7 @@ ThinkPHP 8 的 RBAC 权限认证扩展。规则、角色、用户三层模型，
 ## 环境要求
 
 - PHP `^8.4`
+- PDO 扩展及目标数据库驱动（MySQL 为 `pdo_mysql`）
 - `topthink/framework` `^8.1`
 - MySQL 8+（建表语句使用 MySQL 语法，外键补充依赖 `information_schema`）
 
@@ -149,7 +150,7 @@ $auth->check(
 check(
     string|array $names,
     int $uid,
-    AuthType $type = AuthType::Realtime,
+    ?AuthType $type = null,
     CheckMode $mode = CheckMode::Url,
     RuleRelation $relation = RuleRelation::Any,
     ?AuthContext $context = null
@@ -159,7 +160,7 @@ check(
 - `CheckMode::Url`：同时校验规则名和 GET 参数。
 - `CheckMode::Node`：只校验规则名。
 - `RuleRelation::Any` / `RuleRelation::All`：任一规则 / 全部规则。
-- `AuthType`：用于区分缓存分组；是否启用缓存由 `auth_type` 配置决定。
+- `AuthType`：指定缓存分组；不传时跟随 `auth_type` 配置，是否启用缓存也由该配置决定。
 
 ### 查询规则与角色
 
@@ -414,7 +415,7 @@ src/
 ## 测试
 
 ```bash
-composer validate --no-check-publish
+composer validate --strict
 composer qa              # PHPStan + Pest
 composer test            # 全部 Pest 测试
 composer test:unit       # tests/auth

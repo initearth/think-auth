@@ -18,8 +18,8 @@ use think\Facade;
  * 门面只做静态转发，实例始终由 ThinkPHP 容器解析；
  * 需要显式依赖管理的项目仍可直接注入 Initearth\ThinkAuth\Auth。
  *
- * @method static bool                                   check(string|array<int, bool|float|int|string|null> $names, int $uid, AuthType $type = AuthType::Realtime, CheckMode $mode = CheckMode::Url, RuleRelation $relation = RuleRelation::Any, ?AuthContext $context = null)
- * @method static list<string>                           rules(int $uid, AuthType $type = AuthType::Realtime, ?AuthContext $context = null)
+ * @method static bool                                   check(string|array<int, bool|float|int|string|null> $names, int $uid, ?AuthType $type = null, CheckMode $mode = CheckMode::Url, RuleRelation $relation = RuleRelation::Any, ?AuthContext $context = null)
+ * @method static list<string>                           rules(int $uid, ?AuthType $type = null, ?AuthContext $context = null)
  * @method static list<array<string, bool|float|int|string|null>> roleRecords(int $uid, ?AuthContext $context = null)
  * @method static list<int>                              roleIds(int $uid, ?AuthContext $context = null)
  * @method static list<array<string, bool|float|int|string|null>|bool|float|int|string|null> roles(int $uid, string $field = '', ?AuthContext $context = null)

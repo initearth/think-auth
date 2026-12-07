@@ -42,11 +42,13 @@ final class Auth
     public function check(
         string|array $names,
         int $uid,
-        AuthType $type = AuthType::Realtime,
+        ?AuthType $type = null,
         CheckMode $mode = CheckMode::Url,
         RuleRelation $relation = RuleRelation::Any,
         ?AuthContext $context = null,
     ): bool {
+        $type ??= $this->config->type;
+
         if (!$this->config->enabled || $this->config->isSuperAdmin($uid)) {
             return true;
         }
@@ -79,7 +81,7 @@ final class Auth
             $rule = new RuleName($candidate);
 
             foreach ($index[$rule->node] ?? [] as $ruleParams) {
-                // == 忽略参数键顺序，但仍要求键值完全一致
+                // == 忽略参数键顺序；值按 PHP 松散比较语义处理
                 if ($rule->params !== [] && $rule->params != $ruleParams) {
                     continue;
                 }
@@ -104,9 +106,10 @@ final class Auth
      */
     public function rules(
         int $uid,
-        AuthType $type = AuthType::Realtime,
+        ?AuthType $type = null,
         ?AuthContext $context = null
     ): array {
+        $type ??= $this->config->type;
         $context ??= new AuthContext();
         $storeKey = $this->cacheKey($uid, $type);
 

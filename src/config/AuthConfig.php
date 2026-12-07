@@ -48,11 +48,28 @@ final class AuthConfig
         $this->userTable      = self::stringValue($config['auth_user'] ?? 'member');
         $this->userPrimaryKey = self::stringValue($config['auth_user_pk'] ?? 'id');
 
-        $admins            = $config['auth_super_admins'] ?? [];
-        $this->superAdmins = array_values(array_map(
-            intval(...),
-            is_array($admins) ? $admins : []
-        ));
+        $admins = $config['auth_super_admins'] ?? [];
+        $ids    = [];
+
+        foreach (is_array($admins) ? $admins : [] as $admin) {
+            if (is_int($admin) && $admin > 0) {
+                $ids[] = $admin;
+
+                continue;
+            }
+
+            if (!is_string($admin) || filter_var($admin, FILTER_VALIDATE_INT) === false) {
+                continue;
+            }
+
+            $uid = (int) $admin;
+
+            if ($uid > 0) {
+                $ids[] = $uid;
+            }
+        }
+
+        $this->superAdmins = array_values(array_unique($ids));
 
         $this->cachePrefix = self::stringValue($config['auth_cache_prefix'] ?? '');
         $this->cacheTtl    = max(0, (int) ($config['auth_cache_ttl'] ?? 0));

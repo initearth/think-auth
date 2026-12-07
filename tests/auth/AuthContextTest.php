@@ -31,3 +31,18 @@ it('forgets cached values for a user and auth type', function (): void {
         ->and($context->roleRecords(7, static fn (): array => []))->toBe([])
         ->and($context->user(7, static fn (): array => []))->toBe([]);
 });
+
+it('forgets real auth cache keys inside one request context', function (): void {
+    $context = new AuthContext();
+
+    $context->ruleList('_auth_list_7:1', static fn (): array => ['old']);
+    $context->index('_auth_list_7:1:index', static fn (): array => ['node' => []]);
+    $context->ruleList('tenant_auth_list_7:2', static fn (): array => ['cached']);
+    $context->index('tenant_auth_list_7:2:index', static fn (): array => ['cached' => []]);
+
+    $context->forget(7, 1);
+
+    expect($context->ruleList('_auth_list_7:1', static fn (): array => ['new']))->toBe(['new'])
+        ->and($context->index('_auth_list_7:1:index', static fn (): array => ['fresh' => []]))->toBe(['fresh' => []])
+        ->and($context->ruleList('tenant_auth_list_7:2', static fn (): array => ['unused']))->toBe(['cached']);
+});

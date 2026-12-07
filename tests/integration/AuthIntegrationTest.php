@@ -159,6 +159,38 @@ it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
         $this->assertInstanceOf(Response::class, $denied);
         $this->assertSame(403, $denied->getCode());
 
+        /** @var AuthCache $cache */
+        $cache = $app->make(AuthCache::class);
+        $app->cache->set('integration_uid', 1);
+
+        /** @var AuthCheck $allowMiddleware */
+        $allowMiddleware = $app->make(AuthCheck::class, [
+            'config' => new MiddlewareConfig([
+                'allow'   => ['user/index'],
+                'rule'    => static fn (): string => 'user/index',
+                'user_id' => static fn (): int => 0,
+            ]),
+        ], true);
+        $this->assertSame(200, $allowMiddleware->handle($request, $next)->getCode());
+
+        /** @var AuthCheck $cachedUidMiddleware */
+        $cachedUidMiddleware = $app->make(AuthCheck::class, [
+            'config' => new MiddlewareConfig([
+                'rule'    => static fn (): string => 'user/index',
+                'user_id' => 'integration_uid',
+            ]),
+        ], true);
+        $this->assertSame(200, $cachedUidMiddleware->handle($request, $next)->getCode());
+
+        /** @var AuthCheck $deniedAppMiddleware */
+        $deniedAppMiddleware = $app->make(AuthCheck::class, [
+            'config' => new MiddlewareConfig([
+                'apps'        => ['other'],
+                'fail_closed' => true,
+            ]),
+        ], true);
+        $this->assertSame(403, $deniedAppMiddleware->handle($request, $next)->getCode());
+
         Role::destroy(2);
         $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM test_auth_role_rule WHERE role_id = 2')->fetchColumn());
         $this->assertSame(1, $auth->deleteUserData(1));

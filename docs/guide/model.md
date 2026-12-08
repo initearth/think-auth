@@ -1,5 +1,5 @@
 ---
-description: think-auth 的规则、角色、用户三层 RBAC 模型与四张认证数据表。
+description: think-auth 的规则、角色、用户三层 RBAC 模型与五张认证数据表。
 ---
 
 # 权限模型与数据表
@@ -19,10 +19,11 @@ description: think-auth 的规则、角色、用户三层 RBAC 模型与四张�
 
 ## 数据表
 
-`php think auth:install` 按当前数据库连接前缀创建以下四张表：
+`php think auth:install` 按当前数据库连接前缀创建以下五张表：
 
 | 表 | 说明 |
 | --- | --- |
+| `auth_user` | 默认用户表，`id` 主键，`mobile` / `email` 可空且唯一，`score` 等字段供条件规则使用 |
 | `auth_rule` | 规则表，`name` 唯一，`status = 1` 有效，`condition` 保存条件表达式 |
 | `auth_role` | 角色表，`status = 1` 有效 |
 | `auth_role_user` | 用户与角色关系表，`(user_id, role_id)` 唯一 |
@@ -38,7 +39,7 @@ description: think-auth 的规则、角色、用户三层 RBAC 模型与四张�
 
 ## 用户表
 
-用户表由宿主应用管理，本扩展不创建或维护用户数据。`auth_user` 与 `auth_user_pk` 用于按 UID 读取用户字段，供条件规则解析使用。
+默认 `auth_user` 由 `auth:install` 创建，`id` 是 `auth_user_pk` 的默认值。`username`、`password_hash`、`nickname`、`status` 是基础字段；`mobile`、`email` 可空且唯一；`department_id`、`score` 是条件规则示例字段，可按需要增删。已有用户系统可把 `auth_user`、`auth_user_pk` 指向现有表和主键。
 
 删除用户时调用：
 

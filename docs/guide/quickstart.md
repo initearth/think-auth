@@ -15,11 +15,14 @@ php think vendor:publish
 php think auth:install
 ```
 
-## 2. 写入规则与角色
+## 2. 写入用户、规则与角色
 
 以下示例假设表前缀为空；如项目配置了前缀，请相应调整表名。
 
 ```sql
+INSERT INTO `auth_user` (`id`, `username`, `password_hash`, `status`, `score`) VALUES
+  (1, 'editor', '<password-hash>', 1, 150);
+
 INSERT INTO `auth_rule` (`name`, `title`, `status`) VALUES
   ('user/index', '用户列表', 1),
   ('user/edit',  '编辑用户', 1);

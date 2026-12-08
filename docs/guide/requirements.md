@@ -19,7 +19,7 @@ description: think-auth 运行所需的 PHP、ThinkPHP、数据库与缓存环�
 ## 可选条件
 
 - 使用 `auth_type = 2`（缓存模式）时，项目需配置可用的 ThinkPHP 缓存驱动。
-- 使用条件规则时，用户表字段由 `{字段名}` 引用；表名与主键通过 `auth_user`、`auth_user_pk` 配置。
+- 使用条件规则时，用户表字段由 `{字段名}` 引用；`auth:install` 默认创建 `auth_user`，也可通过 `auth_user`、`auth_user_pk` 指向宿主已有用户表。
 - 使用多应用鉴权时，应用名来自 `Request::app` 或 `Http::getName()`。
 
 ## 服务发现

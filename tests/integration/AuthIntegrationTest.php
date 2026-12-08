@@ -64,7 +64,6 @@ it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
 
         $app->config->set([
             'auth_type'         => 1,
-            'auth_user'         => 'member',
             'auth_super_admins' => [99],
             'middleware'        => [
                 'apps'    => [],
@@ -79,7 +78,7 @@ it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
         $pdo->exec('CREATE TABLE test_auth_role (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, status INTEGER)');
         $pdo->exec('CREATE TABLE test_auth_role_user (user_id INTEGER, role_id INTEGER)');
         $pdo->exec('CREATE TABLE test_auth_role_rule (role_id INTEGER, rule_id INTEGER)');
-        $pdo->exec('CREATE TABLE test_member (id INTEGER PRIMARY KEY AUTOINCREMENT, score INTEGER)');
+        $pdo->exec('CREATE TABLE test_auth_user (id INTEGER PRIMARY KEY AUTOINCREMENT, score INTEGER)');
         $pdo->exec("INSERT INTO test_auth_rule VALUES (1, 'user/index', '用户列表', '', 1)");
         $pdo->exec("INSERT INTO test_auth_rule VALUES (2, 'grade1', '积分达标', '{score}>=100', 1)");
         $pdo->exec("INSERT INTO test_auth_rule VALUES (3, 'disabled', '已禁用', '', 0)");
@@ -87,7 +86,7 @@ it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
         $pdo->exec("INSERT INTO test_auth_role VALUES (2, '停用角色', 0)");
         $pdo->exec('INSERT INTO test_auth_role_user VALUES (1, 1), (1, 2)');
         $pdo->exec('INSERT INTO test_auth_role_rule VALUES (1, 1), (1, 2), (2, 1)');
-        $pdo->exec('INSERT INTO test_member VALUES (1, 150)');
+        $pdo->exec('INSERT INTO test_auth_user VALUES (1, 150)');
 
         (new EnumService($app))->register();
         (new ThinkResponseService($app))->register();
@@ -99,7 +98,7 @@ it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
         /** @var AuthConfig $authConfig */
         $authConfig = $app->make(AuthConfig::class);
         $this->assertSame(AuthType::Realtime, $authConfig->type);
-        $this->assertSame('member', $authConfig->userTable);
+        $this->assertSame('auth_user', $authConfig->userTable);
 
         /** @var MiddlewareConfig $mwConfig */
         $mwConfig = $app->make(MiddlewareConfig::class);

@@ -18,8 +18,8 @@ return [
     // 权限变更后需调用 $auth->clearCache($uid) 或门面 Auth::clearCache($uid)
     'auth_type' => 1,
 
-    // 用户表名（不含数据库前缀），用于读取用户字段并解析 condition 中的 {字段名}
-    'auth_user' => 'member',
+    // 用户表名（不含数据库前缀），默认由 auth:install 创建；可改为宿主已有用户表
+    'auth_user' => 'auth_user',
 
     // 用户表主键字段名，用于按 uid 读取用户数据
     'auth_user_pk' => 'id',

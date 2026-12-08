@@ -52,7 +52,7 @@ php think auth:install
 
 - `service:discover`：刷新 ThinkPHP 服务发现缓存，通常安装后执行一次。
 - `vendor:publish`：通过 ThinkPHP 原生机制发布配置到 `config/auth.php`。
-- `auth:install`：创建四张认证表，重复执行安全，已存在的表不会被重建。
+- `auth:install`：创建五张认证表（含默认用户表），重复执行安全，已存在的表不会被重建。
 
 也可以只发布配置或只安装数据表：
 
@@ -65,11 +65,14 @@ php think auth:install
 
 ## 快速开始
 
-### 1. 写入规则与角色
+### 1. 写入用户、规则与角色
 
 以下示例假设表前缀为空；如项目配置了前缀，请相应调整表名。
 
 ```sql
+INSERT INTO `auth_user` (`id`, `username`, `password_hash`, `status`, `score`) VALUES
+  (1, 'editor', '<password-hash>', 1, 150);
+
 INSERT INTO `auth_rule` (`name`, `title`, `status`) VALUES
   ('user/index', '用户列表', 1),
   ('user/edit',  '编辑用户', 1);
@@ -142,7 +145,7 @@ declare(strict_types=1);
 return [
     'auth_on'           => 1,
     'auth_type'         => 1,
-    'auth_user'         => 'member',
+    'auth_user'         => 'auth_user',
     'auth_user_pk'      => 'id',
     'auth_super_admins' => [],
     'auth_cache_prefix' => '',
@@ -163,7 +166,7 @@ return [
 | --- | --- | --- |
 | `auth_on` | `1` | 总开关。`0` 时 `check()` 直接返回 `true` |
 | `auth_type` | `1` | `1` 实时查询；`2` 查询后写入缓存 |
-| `auth_user` | `member` | 用户表名（不含前缀），用于解析 `{字段}` 条件 |
+| `auth_user` | `auth_user` | 用户表名（不含前缀），默认由 `auth:install` 创建，可指向宿主已有表 |
 | `auth_user_pk` | `id` | 用户表主键，用于按 UID 读取用户数据 |
 | `auth_super_admins` | `[]` | 超级管理员 UID 列表，直接通过 `check()` |
 | `auth_cache_prefix` | `''` | 缓存键前缀，多应用/多租户应分别设置 |
@@ -313,12 +316,13 @@ return [
 
 | 表 | 说明 |
 | --- | --- |
+| `auth_user` | 默认用户表，`id` 主键，`mobile` / `email` 可空且唯一，`score` 等字段供条件规则使用 |
 | `auth_rule` | 规则表，`name` 唯一，`status = 1` 有效，`condition` 保存条件表达式 |
 | `auth_role` | 角色表，`status = 1` 有效 |
 | `auth_role_user` | 用户与角色关系表，`(user_id, role_id)` 唯一 |
 | `auth_role_rule` | 角色与规则关系表，`(rule_id, role_id)` 主键 |
 
-用户表由宿主应用管理。删除用户时调用：
+默认 `auth_user` 由 `auth:install` 创建；已有用户系统可把 `auth_user`、`auth_user_pk` 改成现有表和主键。删除用户时调用：
 
 ```php
 $auth->deleteUserData($uid); // 删除角色关联并清理缓存

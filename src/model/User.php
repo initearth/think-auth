@@ -12,7 +12,7 @@ use think\Model;
 class User extends Model
 {
     /** @var string */
-    protected $name = 'member';
+    protected $name = 'auth_user';
 
     /** @var string */
     protected $pk = 'id';

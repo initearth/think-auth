@@ -34,7 +34,7 @@ it('uses safe auth configuration defaults', function (): void {
 
     expect($config->enabled)->toBeTrue()
         ->and($config->type)->toBe(AuthType::Realtime)
-        ->and($config->userTable)->toBe('member')
+        ->and($config->userTable)->toBe('auth_user')
         ->and($config->userPrimaryKey)->toBe('id')
         ->and($config->superAdmins)->toBe([])
         ->and($config->cachePrefix)->toBe('')

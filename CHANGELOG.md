@@ -8,11 +8,13 @@
 
 - 新增 `AuthErrorCode` 认证业务码枚举（401/403/500 段）与 `ResponseCode` 契约，接入 `think-response` / `think-enums` 的状态、文案与多语言能力。
 - 新增 `AuthErrorCode` 与四个核心枚举的内置文案，可通过 `enums` 语言包覆盖。
+- 新增包内默认用户表 `auth_user`，由 `auth:install` 一并创建，包含 `mobile`、`email` 及条件规则示例字段。
 
 ### Changed
 
 - **破坏性**：`think-response ^9.0`、`think-enums ^2.0`、`ext-json`、`ext-mbstring` 成为硬依赖，默认拒绝响应改为 `403000` 统一业务响应。
 - **破坏性**：`AuthType`、`CheckMode`、`RuleRelation`、`AppDecision` 均使用 `EnumEnhance` 并实现 `EnhancedEnum`。
+- **破坏性**：`auth_user` 默认值从 `member` 改为 `auth_user`，`auth:install` 现在会创建默认用户表；已有用户系统需显式配置 `auth_user` / `auth_user_pk`。
 - CI 在推送 `v*` tag 时同步执行 QA，并改用 `composer validate --strict` 与 `composer update`。
 - Composer 发布包排除文档站、npm 文件与静态分析配置。
 - 库包不再跟踪 `composer.lock`。

@@ -17,7 +17,7 @@ php think auth:install
 
 - `service:discover`：刷新 ThinkPHP 服务发现缓存，通常安装后执行一次。
 - `vendor:publish`：通过 ThinkPHP 原生机制发布配置到 `config/auth.php`。
-- `auth:install`：创建四张认证表，重复执行安全，已存在的表不会被重建。
+- `auth:install`：创建五张认证表（含默认用户表），重复执行安全，已存在的表不会被重建。
 
 > 安装扩展不会自动建表。调用任何认证接口前，请先执行 `php think auth:install`。
 
@@ -44,9 +44,11 @@ php think auth:config --force
 ```php
 'auth_on'   => 1,
 'auth_type' => 1,
-'auth_user' => 'member',
+'auth_user' => 'auth_user',
 'auth_user_pk' => 'id',
 ```
+
+默认 `auth_user` 用户表由 `auth:install` 创建；已有用户系统可修改 `auth_user` / `auth_user_pk` 指向现有表和主键。
 
 数据表按当前数据库连接前缀创建，详见 [权限模型与数据表](./model.md)。
 

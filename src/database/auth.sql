@@ -1,3 +1,24 @@
+-- 用户表
+CREATE TABLE IF NOT EXISTS `__PREFIX__auth_user` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '用户ID',
+  `username` varchar(64) NOT NULL DEFAULT '' COMMENT '用户名',
+  `password_hash` varchar(255) NOT NULL DEFAULT '' COMMENT '密码哈希',
+  `nickname` varchar(100) NOT NULL DEFAULT '' COMMENT '昵称',
+  `mobile` varchar(20) DEFAULT NULL COMMENT '手机号',
+  `email` varchar(128) DEFAULT NULL COMMENT '邮箱',
+  `status` tinyint unsigned NOT NULL DEFAULT 1 COMMENT '状态：1启用，0禁用',
+  `department_id` int unsigned NOT NULL DEFAULT 0 COMMENT '部门ID，条件规则示例字段',
+  `score` int NOT NULL DEFAULT 0 COMMENT '积分，条件规则示例字段',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`),
+  UNIQUE KEY `uk_mobile` (`mobile`),
+  UNIQUE KEY `uk_email` (`email`),
+  KEY `idx_status` (`status`),
+  KEY `idx_department_score` (`department_id`, `score`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户表';
+
 -- 权限规则表
 CREATE TABLE IF NOT EXISTS `__PREFIX__auth_rule` (
   `id` int unsigned NOT NULL AUTO_INCREMENT COMMENT '规则ID',

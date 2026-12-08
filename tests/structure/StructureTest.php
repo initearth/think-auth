@@ -145,9 +145,12 @@ it('keeps contracts, facade, enums, and value objects usable', function (): void
 it('keeps the SQL schema complete', function (): void {
     $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/src/database/auth.sql');
 
-    foreach (['auth_rule', 'auth_role', 'auth_role_user', 'auth_role_rule'] as $table) {
+    foreach (['auth_user', 'auth_rule', 'auth_role', 'auth_role_user', 'auth_role_rule'] as $table) {
         $this->assertStringContainsString('__PREFIX__' . $table, $sql);
     }
+
+    expect($sql)->toContain('`mobile` varchar(20)')
+        ->toContain('`email` varchar(128)');
 });
 
 it('keeps every configured test directory present', function (): void {

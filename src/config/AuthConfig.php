@@ -45,7 +45,7 @@ final class AuthConfig
     {
         $this->enabled        = (bool) ($config['auth_on'] ?? 1);
         $this->type           = AuthType::fromConfig($config['auth_type'] ?? 1);
-        $this->userTable      = self::stringValue($config['auth_user'] ?? 'member');
+        $this->userTable      = self::stringValue($config['auth_user'] ?? 'auth_user');
         $this->userPrimaryKey = self::stringValue($config['auth_user_pk'] ?? 'id');
 
         $admins = $config['auth_super_admins'] ?? [];

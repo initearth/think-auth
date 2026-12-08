@@ -54,7 +54,7 @@ $this->app->bind(ResponseFactory::class, MyResponseFactory::class);
 | `php think vendor:publish --force` | 覆盖已有配置 |
 | `php think auth:config` | 快捷发布配置 |
 | `php think auth:config --force` | 快捷覆盖配置 |
-| `php think auth:install` | 创建认证数据表，已存在的表不会重建 |
+| `php think auth:install` | 创建五张认证表（含默认用户表），已存在的表不会重建 |
 
 `auth:install` 读取 `src/database/auth.sql`，按当前数据库连接前缀替换 `__PREFIX__`，并在可用时幂等补充外键。
 

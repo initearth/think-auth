@@ -12,7 +12,13 @@ description: think-auth 安装、鉴权、缓存与多应用配置的常见问�
 php think auth:install
 ```
 
-该命令可重复执行，已存在的表不会被重建。详见 [安装](./installation.md)。
+该命令可重复执行，已存在的表不会被重建，并会创建默认 `auth_user` 用户表。详见 [安装](./installation.md)。
+
+## 已有用户系统如何接入
+
+`auth:install` 默认创建 `auth_user`。如已有用户表，在 `config/auth.php` 中把 `auth_user` 改为现有表名，并用 `auth_user_pk` 指定主键；条件规则中的 `{字段名}` 按现有表列名引用。
+
+`$auth->deleteUserData($uid)` 只删除 `auth_role_user` 关联并清理缓存，不会删除用户表记录。
 
 ## 为什么 `check()` 总是返回 `true`
 

@@ -14,7 +14,7 @@ declare(strict_types=1);
 return [
     'auth_on'           => 1,
     'auth_type'         => 1,
-    'auth_user'         => 'member',
+    'auth_user'         => 'auth_user',
     'auth_user_pk'      => 'id',
     'auth_super_admins' => [],
     'auth_cache_prefix' => '',
@@ -37,7 +37,7 @@ return [
 | --- | --- | --- |
 | `auth_on` | `1` | 总开关。`0` 时 `check()` 直接返回 `true` |
 | `auth_type` | `1` | `1` 实时查询；`2` 查询后写入缓存 |
-| `auth_user` | `member` | 用户表名（不含前缀），用于解析 `{字段}` 条件 |
+| `auth_user` | `auth_user` | 用户表名（不含前缀），默认由 `auth:install` 创建，可指向宿主已有表 |
 | `auth_user_pk` | `id` | 用户表主键字段，用于按 UID 读取用户数据 |
 | `auth_super_admins` | `[]` | 超级管理员 UID 列表，直接通过 `check()` |
 | `auth_cache_prefix` | `''` | 缓存键前缀，多应用/多租户应分别设置 |

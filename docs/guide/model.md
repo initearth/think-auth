@@ -19,15 +19,17 @@ description: think-auth 的规则、角色、用户三层 RBAC 模型与五张�
 
 ## 数据表
 
-`php think auth:install` 按当前数据库连接前缀创建以下五张表：
+`php think auth:install` 按当前数据库连接前缀创建以下五张表；表名可通过 `config/auth.php` 的 `auth_user` 与四个 RBAC 配置项修改：
 
-| 表 | 说明 |
-| --- | --- |
-| `auth_user` | 默认用户表，`id` 主键，`mobile` / `email` 可空且唯一，`score` 等字段供条件规则使用 |
-| `auth_rule` | 规则表，`name` 唯一，`status = 1` 有效，`condition` 保存条件表达式 |
-| `auth_role` | 角色表，`status = 1` 有效 |
-| `auth_role_user` | 用户与角色关系表，`(user_id, role_id)` 唯一 |
-| `auth_role_rule` | 角色与规则关系表，`(rule_id, role_id)` 主键 |
+| 表 | 配置项 | 说明 |
+| --- | --- | --- |
+| `auth_user` | `auth_user` | 默认用户表，`id` 主键，`mobile` / `email` 可空且唯一，`score` 等字段供条件规则使用 |
+| `auth_rule` | `auth_rule` | 规则表，`name` 唯一，`status = 1` 有效，`condition` 保存条件表达式 |
+| `auth_role` | `auth_role` | 角色表，`status = 1` 有效 |
+| `auth_role_user` | `auth_role_user` | 用户与角色关系表，`(user_id, role_id)` 唯一 |
+| `auth_role_rule` | `auth_role_rule` | 角色与规则关系表，`(rule_id, role_id)` 主键 |
+
+表名配置对查询、关联预加载、删除事件和安装命令同时生效；多套权限体系并存时还需分别设置 `auth_cache_prefix` 以避免缓存串号。
 
 ### 字段要点
 

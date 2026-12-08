@@ -14,6 +14,9 @@ use Initearth\ThinkAuth\contract\RuleSource;
 use Initearth\ThinkAuth\enum\AuthType;
 use Initearth\ThinkAuth\facade\Auth as AuthFacade;
 use Initearth\ThinkAuth\model\Role;
+use Initearth\ThinkAuth\model\RoleRule;
+use Initearth\ThinkAuth\model\RoleUser;
+use Initearth\ThinkAuth\model\Rule;
 use Initearth\ThinkAuth\Tests\Support\IntegrationEnvironment;
 use think\Request;
 use think\Response;
@@ -164,7 +167,10 @@ it('removes role assignments and user data with cache cleanup', function (): voi
 
     Role::destroy(2);
 
-    $statement = $pdo->query('SELECT COUNT(*) FROM test_auth_role_rule WHERE role_id = 2');
+    $config = $app->make(AuthConfig::class);
+    $this->assertInstanceOf(AuthConfig::class, $config);
+
+    $statement = $pdo->query('SELECT COUNT(*) FROM test_' . $config->roleRuleTable . ' WHERE role_id = 2');
     $this->assertInstanceOf(\PDOStatement::class, $statement);
 
     $remainingRules = (int) $statement->fetchColumn();
@@ -176,4 +182,45 @@ it('removes role assignments and user data with cache cleanup', function (): voi
     expect($remainingRules)->toBe(0)
         ->and($auth->deleteUserData(1))->toBe(1)
         ->and($auth->check('user/index', 1))->toBeFalse();
+});
+
+it('uses configured RBAC table names for queries, relations and model events', function (): void {
+    IntegrationEnvironment::$current?->close();
+
+    IntegrationEnvironment::$current = IntegrationEnvironment::create([
+        'user'      => 'admin_user',
+        'role'      => 'admin_role',
+        'rule'      => 'admin_rule',
+        'role_user' => 'admin_role_user',
+        'role_rule' => 'admin_role_rule',
+    ]);
+
+    $environment = authIntegrationEnvironment();
+    $app         = $environment->app;
+    $config      = $app->make(AuthConfig::class);
+
+    $this->assertInstanceOf(AuthConfig::class, $config);
+
+    expect($config->roleTable)->toBe('admin_role')
+        ->and($config->ruleTable)->toBe('admin_rule')
+        ->and($config->roleUserTable)->toBe('admin_role_user')
+        ->and($config->roleRuleTable)->toBe('admin_role_rule')
+        ->and((new Role())->getTable())->toBe('test_admin_role')
+        ->and((new Rule())->getTable())->toBe('test_admin_rule')
+        ->and((new RoleUser())->getTable())->toBe('test_admin_role_user')
+        ->and((new RoleRule())->getTable())->toBe('test_admin_role_rule');
+
+    $auth = $app->make(Auth::class);
+    $this->assertInstanceOf(Auth::class, $auth);
+
+    expect($auth->check('user/index', 1))->toBeTrue()
+        ->and($auth->roleIds(1))->toBe([1])
+        ->and($auth->hasRole(1, '编辑'))->toBeTrue();
+
+    Role::destroy(2);
+
+    $statement = $environment->pdo->query('SELECT COUNT(*) FROM test_admin_role_rule WHERE role_id = 2');
+    $this->assertInstanceOf(\PDOStatement::class, $statement);
+
+    expect((int) $statement->fetchColumn())->toBe(0);
 });

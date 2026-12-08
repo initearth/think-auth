@@ -172,8 +172,8 @@ it('does not bind request scoped context into the container', function (): void 
 it('keeps the SQL schema complete', function (): void {
     $sql = (string) file_get_contents(dirname(__DIR__, 2) . '/src/database/auth.sql');
 
-    foreach (['auth_user', 'auth_rule', 'auth_role', 'auth_role_user', 'auth_role_rule'] as $table) {
-        $this->assertStringContainsString('__PREFIX__' . $table, $sql);
+    foreach (['__USER_TABLE__', '__RULE_TABLE__', '__ROLE_TABLE__', '__ROLE_USER_TABLE__', '__ROLE_RULE_TABLE__'] as $table) {
+        $this->assertStringContainsString($table, $sql);
     }
 
     expect($sql)->toContain('`mobile` varchar(20)')

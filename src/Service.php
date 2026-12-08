@@ -18,7 +18,13 @@ use Initearth\ThinkAuth\adapter\think\Response;
 use Initearth\ThinkAuth\Auth as AuthService;
 use Initearth\ThinkAuth\auth\ConditionParser;
 use Initearth\ThinkAuth\auth\RuleRepository;
+use Initearth\ThinkAuth\model\Role;
+use Initearth\ThinkAuth\model\RoleRule;
+use Initearth\ThinkAuth\model\RoleUser;
+use Initearth\ThinkAuth\model\Rule;
+use Initearth\ThinkAuth\model\User;
 use think\App;
+use think\Model;
 use think\Request;
 use think\Service as BaseService;
 
@@ -39,7 +45,25 @@ class Service extends BaseService
         $this->app->config->set($config, 'auth');
 
         // 配置对象：由数组一次性收敛为带类型的不可变状态
-        $this->app->instance(AuthConfig::class, new AuthConfig($config));
+        $authConfig = new AuthConfig($config);
+        $this->app->instance(AuthConfig::class, $authConfig);
+
+        // 模型表名统一由配置注入：静态查询、关联预加载与删除事件都会
+        // 使用同一套 RBAC 表，避免多处硬编码 auth_* 表名。
+        Model::maker(static function (Model $model) use ($authConfig): void {
+            $table = match (true) {
+                $model instanceof User     => $authConfig->userTable,
+                $model instanceof Role     => $authConfig->roleTable,
+                $model instanceof Rule     => $authConfig->ruleTable,
+                $model instanceof RoleUser => $authConfig->roleUserTable,
+                $model instanceof RoleRule => $authConfig->roleRuleTable,
+                default                    => null,
+            };
+
+            if ($table !== null) {
+                $model->setOption('name', $table);
+            }
+        });
 
         /** @var array<string, bool|float|int|string|array<int|string, bool|float|int|string|null>|Closure|null> $middleware */
         $middleware = is_array($config['middleware'] ?? null) ? $config['middleware'] : [];

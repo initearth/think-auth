@@ -24,6 +24,13 @@ return [
     // 用户表主键字段名，用于按 uid 读取用户数据
     'auth_user_pk' => 'id',
 
+    // RBAC 表名（不含数据库前缀）：同一系统可配置多套权限体系，
+    // 例如管理员使用 admin_*，会员使用 member_*
+    'auth_role'      => 'auth_role',
+    'auth_rule'      => 'auth_rule',
+    'auth_role_user' => 'auth_role_user',
+    'auth_role_rule' => 'auth_role_rule',
+
     // 超级管理员 UID 列表：这些用户直接通过 check()，无需分配规则
     'auth_super_admins' => [],
 

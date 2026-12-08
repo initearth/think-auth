@@ -18,6 +18,10 @@ final class AuthConfig
     public private(set) AuthType $type;
     public private(set) string $userTable;
     public private(set) string $userPrimaryKey;
+    public private(set) string $roleTable;
+    public private(set) string $ruleTable;
+    public private(set) string $roleUserTable;
+    public private(set) string $roleRuleTable;
 
     /** @var list<int> */
     public private(set) array $superAdmins;
@@ -47,6 +51,11 @@ final class AuthConfig
         $this->type           = AuthType::fromConfig($config['auth_type'] ?? 1);
         $this->userTable      = self::stringValue($config['auth_user'] ?? 'auth_user');
         $this->userPrimaryKey = self::stringValue($config['auth_user_pk'] ?? 'id');
+
+        $this->roleTable      = self::tableName($config['auth_role'] ?? null, 'auth_role');
+        $this->ruleTable      = self::tableName($config['auth_rule'] ?? null, 'auth_rule');
+        $this->roleUserTable  = self::tableName($config['auth_role_user'] ?? null, 'auth_role_user');
+        $this->roleRuleTable  = self::tableName($config['auth_role_rule'] ?? null, 'auth_role_rule');
 
         $admins = $config['auth_super_admins'] ?? [];
         $ids    = [];
@@ -105,5 +114,17 @@ final class AuthConfig
     private static function stringValue(bool|float|int|string|array|null $value): string
     {
         return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * 表名不含数据库前缀；空白或非法类型回退到默认值。
+     *
+     * @param bool|float|int|string|array<int|string, bool|float|int|string|null>|null $value
+     */
+    private static function tableName(bool|float|int|string|array|null $value, string $default): string
+    {
+        $table = trim(self::stringValue($value));
+
+        return $table === '' ? $default : $table;
     }
 }

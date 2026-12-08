@@ -22,10 +22,20 @@ final class IntegrationEnvironment
     ) {
     }
 
-    public static function create(): self
+    /**
+     * @param array<string, string> $tables user/role/rule/role_user/role_rule 表名（不含前缀）
+     */
+    public static function create(array $tables = []): self
     {
         $runtime  = sys_get_temp_dir() . '/think-auth-integration-' . bin2hex(random_bytes(6));
         $database = $runtime . '/rbac.sqlite';
+
+        $prefix        = 'test_';
+        $userTable     = $tables['user'] ?? 'auth_user';
+        $roleTable     = $tables['role'] ?? 'auth_role';
+        $ruleTable     = $tables['rule'] ?? 'auth_rule';
+        $roleUserTable = $tables['role_user'] ?? 'auth_role_user';
+        $roleRuleTable = $tables['role_rule'] ?? 'auth_role_rule';
 
         mkdir($runtime . '/cache', 0777, true);
         mkdir($runtime . '/log', 0777, true);
@@ -38,7 +48,7 @@ final class IntegrationEnvironment
                 'sqlite' => [
                     'type'          => 'sqlite',
                     'database'      => $database,
-                    'prefix'        => 'test_',
+                    'prefix'        => $prefix,
                     'debug'         => true,
                     'fields_strict' => false,
                 ],
@@ -69,6 +79,11 @@ final class IntegrationEnvironment
         $app->config->set([
             'auth_type'         => 1,
             'auth_super_admins' => [99],
+            'auth_user'         => $userTable,
+            'auth_role'         => $roleTable,
+            'auth_rule'         => $ruleTable,
+            'auth_role_user'    => $roleUserTable,
+            'auth_role_rule'    => $roleRuleTable,
             'middleware'        => [
                 'apps'    => [],
                 'rule'    => static fn (): string => 'user/index',
@@ -78,19 +93,25 @@ final class IntegrationEnvironment
 
         $pdo = new PDO('sqlite:' . $database);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec('CREATE TABLE test_auth_rule (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, title TEXT, condition TEXT, status INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_role (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, status INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_role_user (user_id INTEGER, role_id INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_role_rule (role_id INTEGER, rule_id INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_user (id INTEGER PRIMARY KEY AUTOINCREMENT, score INTEGER)');
-        $pdo->exec("INSERT INTO test_auth_rule VALUES (1, 'user/index', '用户列表', '', 1)");
-        $pdo->exec("INSERT INTO test_auth_rule VALUES (2, 'grade1', '积分达标', '{score}>=100', 1)");
-        $pdo->exec("INSERT INTO test_auth_rule VALUES (3, 'disabled', '已禁用', '', 0)");
-        $pdo->exec("INSERT INTO test_auth_role VALUES (1, '编辑', 1)");
-        $pdo->exec("INSERT INTO test_auth_role VALUES (2, '停用角色', 0)");
-        $pdo->exec('INSERT INTO test_auth_role_user VALUES (1, 1), (1, 2)');
-        $pdo->exec('INSERT INTO test_auth_role_rule VALUES (1, 1), (1, 2), (2, 1)');
-        $pdo->exec('INSERT INTO test_auth_user VALUES (1, 150)');
+        $ruleTableSql     = $prefix . $ruleTable;
+        $roleTableSql     = $prefix . $roleTable;
+        $roleUserTableSql = $prefix . $roleUserTable;
+        $roleRuleTableSql = $prefix . $roleRuleTable;
+        $userTableSql     = $prefix . $userTable;
+
+        $pdo->exec('CREATE TABLE ' . $ruleTableSql . ' (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, title TEXT, condition TEXT, status INTEGER)');
+        $pdo->exec('CREATE TABLE ' . $roleTableSql . ' (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, status INTEGER)');
+        $pdo->exec('CREATE TABLE ' . $roleUserTableSql . ' (user_id INTEGER, role_id INTEGER)');
+        $pdo->exec('CREATE TABLE ' . $roleRuleTableSql . ' (role_id INTEGER, rule_id INTEGER)');
+        $pdo->exec('CREATE TABLE ' . $userTableSql . ' (id INTEGER PRIMARY KEY AUTOINCREMENT, score INTEGER)');
+        $pdo->exec("INSERT INTO {$ruleTableSql} VALUES (1, 'user/index', '用户列表', '', 1)");
+        $pdo->exec("INSERT INTO {$ruleTableSql} VALUES (2, 'grade1', '积分达标', '{score}>=100', 1)");
+        $pdo->exec("INSERT INTO {$ruleTableSql} VALUES (3, 'disabled', '已禁用', '', 0)");
+        $pdo->exec("INSERT INTO {$roleTableSql} VALUES (1, '编辑', 1)");
+        $pdo->exec("INSERT INTO {$roleTableSql} VALUES (2, '停用角色', 0)");
+        $pdo->exec('INSERT INTO ' . $roleUserTableSql . ' VALUES (1, 1), (1, 2)');
+        $pdo->exec('INSERT INTO ' . $roleRuleTableSql . ' VALUES (1, 1), (1, 2), (2, 1)');
+        $pdo->exec('INSERT INTO ' . $userTableSql . ' VALUES (1, 150)');
 
         (new EnumService($app))->register();
         (new ThinkResponseService($app))->register();

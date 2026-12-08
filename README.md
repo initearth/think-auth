@@ -149,6 +149,10 @@ return [
     'auth_type'         => 1,
     'auth_user'         => 'auth_user',
     'auth_user_pk'      => 'id',
+    'auth_role'         => 'auth_role',
+    'auth_rule'         => 'auth_rule',
+    'auth_role_user'    => 'auth_role_user',
+    'auth_role_rule'    => 'auth_role_rule',
     'auth_super_admins' => [],
     'auth_cache_prefix' => '',
     'auth_cache_ttl'    => 0,
@@ -170,6 +174,10 @@ return [
 | `auth_type` | `1` | `1` 实时查询；`2` 查询后写入缓存 |
 | `auth_user` | `auth_user` | 用户表名（不含前缀），默认由 `auth:install` 创建，可指向宿主已有表 |
 | `auth_user_pk` | `id` | 用户表主键，用于按 UID 读取用户数据 |
+| `auth_role` | `auth_role` | 角色表名（不含前缀），可指向宿主已有表 |
+| `auth_rule` | `auth_rule` | 规则表名（不含前缀） |
+| `auth_role_user` | `auth_role_user` | 用户-角色关系表名（不含前缀） |
+| `auth_role_rule` | `auth_role_rule` | 角色-规则关系表名（不含前缀） |
 | `auth_super_admins` | `[]` | 超级管理员 UID 列表，直接通过 `check()` |
 | `auth_cache_prefix` | `''` | 缓存键前缀，多应用/多租户应分别设置 |
 | `auth_cache_ttl` | `0` | 缓存秒数，`0` 使用缓存驱动默认策略 |

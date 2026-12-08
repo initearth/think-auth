@@ -49,7 +49,6 @@ export default {
     nav: [
       { text: '指南', link: '/guide/' },
       { text: 'API', link: '/api/' },
-      { text: 'FAQ', link: '/guide/faq' },
       { text: 'GitHub', link: repoUrl },
     ],
 
@@ -57,6 +56,31 @@ export default {
 
     search: {
       provider: 'local',
+      options: {
+        translations: {
+          button: {
+            buttonText: '搜索文档',
+            buttonAriaLabel: '搜索文档',
+          },
+          modal: {
+            noResultsText: '没有找到相关结果',
+            displayDetails: '显示详细结果',
+            displayDetailsText: '显示详细结果',
+            resetButtonTitle: '重置搜索',
+            backButtonTitle: '关闭搜索',
+            placeholder: '搜索文档',
+            footer: {
+              selectText: '选择',
+              selectKeyAriaLabel: '回车键',
+              navigateText: '切换',
+              navigateUpKeyAriaLabel: '向上键',
+              navigateDownKeyAriaLabel: '向下键',
+              closeText: '关闭',
+              closeKeyAriaLabel: 'Esc 键',
+            },
+          },
+        },
+      },
     },
 
     socialLinks: [
@@ -99,17 +123,12 @@ export default {
         ],
       },
       {
-        text: '帮助与资源',
+        text: '资源',
         collapsed: false,
         items: [
           { text: '常见问题', link: '/guide/faq' },
-        ],
-      },
-      {
-        text: '项目信息',
-        collapsed: false,
-        items: [
           { text: '关于我们', link: '/about' },
+          { text: '更新日志', link: 'https://github.com/initearth/think-auth/blob/main/CHANGELOG.md' },
         ],
       },
     ],

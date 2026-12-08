@@ -43,8 +43,6 @@ it('publishes the config once without overwriting an existing file', function ()
         $this->assertSame(0, $execute->invoke($command, $input, $output));
         $this->assertSame('<?php return [];', file_get_contents($target));
     } finally {
-        @unlink($root . '/config/auth.php');
-        @rmdir($root . '/config');
-        @rmdir($root);
+        authTestRemoveDirectory($root);
     }
 });

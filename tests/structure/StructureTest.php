@@ -28,18 +28,20 @@ it('keeps PSR-4 and ThinkPHP integration metadata aligned', function (): void {
     $root     = dirname(__DIR__, 2);
     $composer = json_decode((string) file_get_contents($root . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
-    expect($composer['autoload']['psr-4']['Initearth\\ThinkAuth\\'] ?? null)->toBe('src/')
-        ->and($composer['autoload-dev']['psr-4']['Initearth\\ThinkAuth\\Tests\\'] ?? null)->toBe('tests/')
-        ->and($composer['extra']['think']['services'] ?? [])->toContain(Service::class)
-        ->and($composer['extra']['think']['config']['auth'] ?? null)->toBe('src/config.php')
-        ->and($composer['support']['docs'] ?? null)->toBe('https://initearth.github.io/think-auth/')
-        ->and($composer['require']['initearth/think-response'] ?? null)->toBe('^9.0')
-        ->and($composer['require']['initearth/think-enums'] ?? null)->toBe('^2.0')
-        ->and($composer['require']['ext-json'] ?? null)->toBe('*')
-        ->and($composer['require']['ext-mbstring'] ?? null)->toBe('*')
-        ->and($composer['config']['sort-packages'] ?? false)->toBeTrue()
-        ->and(isset($composer['autoload']['files']))->toBeFalse()
-        ->and(isset($composer['prefer-stable']))->toBeFalse();
+    $this->assertIsArray($composer);
+
+    expect(authArrayGet($composer, 'autoload', 'psr-4', 'Initearth\\ThinkAuth\\'))->toBe('src/')
+        ->and(authArrayGet($composer, 'autoload-dev', 'psr-4', 'Initearth\\ThinkAuth\\Tests\\'))->toBe('tests/')
+        ->and(authArrayGet($composer, 'extra', 'think', 'services'))->toContain(Service::class)
+        ->and(authArrayGet($composer, 'extra', 'think', 'config', 'auth'))->toBe('src/config.php')
+        ->and(authArrayGet($composer, 'support', 'docs'))->toBe('https://initearth.github.io/think-auth/')
+        ->and(authArrayGet($composer, 'require', 'initearth/think-response'))->toBe('^9.0')
+        ->and(authArrayGet($composer, 'require', 'initearth/think-enums'))->toBe('^2.0')
+        ->and(authArrayGet($composer, 'require', 'ext-json'))->toBe('*')
+        ->and(authArrayGet($composer, 'require', 'ext-mbstring'))->toBe('*')
+        ->and(authArrayGet($composer, 'config', 'sort-packages'))->toBeTrue()
+        ->and(authArrayGet($composer, 'autoload', 'files'))->toBeNull()
+        ->and(authArrayGet($composer, 'prefer-stable'))->toBeNull();
 });
 
 it('uses the think-orm style source layout', function (): void {
@@ -90,56 +92,81 @@ it('uses the think-orm style source layout', function (): void {
 });
 
 it('keeps source files strictly typed and free of global helpers', function (): void {
-    $root = dirname(__DIR__, 2) . '/src';
+    $root     = dirname(__DIR__, 2) . '/src';
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root));
 
     foreach ($iterator as $file) {
+        $this->assertInstanceOf(SplFileInfo::class, $file);
+
         if (!$file->isFile() || $file->getExtension() !== 'php') {
             continue;
         }
 
-        $source   = (string) file_get_contents($file->getPathname());
+        $source     = (string) file_get_contents($file->getPathname());
         $normalized = str_replace("\r\n", "\n", $source);
-        $label    = str_replace($root . '/', '', $file->getPathname());
+        $label      = str_replace($root . '/', '', $file->getPathname());
+
+        $mixedTokens = [];
+
+        foreach (token_get_all($source) as $token) {
+            if (is_array($token) && $token[0] === T_STRING && $token[1] === 'mixed') {
+                $mixedTokens[] = $token[2];
+            }
+        }
 
         $this->assertTrue(
             str_starts_with($normalized, "<?php\n\ndeclare(strict_types=1);"),
             $label . ' should declare strict types'
         );
-        $this->assertStringNotContainsString('mixed', $source, $label . ' should not use mixed');
+        $this->assertSame([], $mixedTokens, $label . ' should not use mixed as a type');
         $this->assertDoesNotMatchRegularExpression('/\b(?:app|config|cache|request|response)\(/', $source, $label . ' should not call global helpers');
         $this->assertStringNotContainsString('use think\\facade\\', $source, $label . ' should not reference facades');
     }
 });
 
-it('keeps contracts, facade, enums, and value objects usable', function (): void {
+it('keeps every contract available', function (): void {
     expect(interface_exists(AuthCache::class))->toBeTrue()
         ->and(interface_exists(RuleSource::class))->toBeTrue()
         ->and(interface_exists(ResponseFactory::class))->toBeTrue()
-        ->and(is_subclass_of(AuthFacade::class, \think\Facade::class))->toBeTrue()
+        ->and(interface_exists(AuthResponseCode::class))->toBeTrue();
+});
+
+it('keeps the facade and ThinkPHP adapters usable', function (): void {
+    expect((new ReflectionClass(AuthFacade::class))->isSubclassOf(\think\Facade::class))->toBeTrue()
         ->and(class_exists(Cache::class))->toBeTrue()
         ->and(class_exists(Response::class))->toBeTrue()
         ->and(class_exists(AuthCheck::class))->toBeTrue()
         ->and(class_exists(AuthContext::class))->toBeTrue()
         ->and(class_exists(ConditionParser::class))->toBeTrue()
         ->and(class_exists(RuleRepository::class))->toBeTrue()
-        ->and(AuthType::fromConfig('2'))->toBe(AuthType::Cached)
+        ->and(class_exists(Auth::class))->toBeTrue();
+});
+
+it('keeps enums aligned with host contracts', function (): void {
+    expect(AuthType::fromConfig('2'))->toBe(AuthType::Cached)
         ->and(CheckMode::fromConfig(' URL '))->toBe(CheckMode::Url)
         ->and(RuleRelation::fromConfig('and'))->toBe(RuleRelation::All)
         ->and(AppDecision::Deny->value)->toBe('deny')
-        ->and((new AuthConfig(['auth_cache_prefix' => ' admin_ ']))->cachePrefix)->toBe('admin')
+        ->and(enum_exists(\Initearth\ThinkAuth\enum\AuthErrorCode::class))->toBeTrue()
+        ->and((new ReflectionClass(\Initearth\ThinkAuth\enum\AuthErrorCode::class))->implementsInterface(AuthResponseCode::class))->toBeTrue()
+        ->and((new ReflectionClass(\Initearth\ThinkAuth\enum\AuthErrorCode::class))->implementsInterface(\Initearth\ThinkResponse\contract\DescribedEnum::class))->toBeTrue()
+        ->and((new ReflectionClass(AuthType::class))->implementsInterface(\Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
+        ->and((new ReflectionClass(CheckMode::class))->implementsInterface(\Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
+        ->and((new ReflectionClass(RuleRelation::class))->implementsInterface(\Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
+        ->and((new ReflectionClass(AppDecision::class))->implementsInterface(\Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue();
+});
+
+it('normalizes configuration objects and value objects', function (): void {
+    expect((new AuthConfig(['auth_cache_prefix' => ' admin_ ']))->cachePrefix)->toBe('admin')
         ->and((new MiddlewareConfig(['apps' => ['Admin']]))->decisionFor('admin'))->toBe(AppDecision::Authorize)
         ->and((new RuleName('POST/Index?B=2'))->node)->toBe('post/index')
-        ->and((new RoleSet([1, 'admin', null]))->all())->toBe([1, 'admin'])
-        ->and(interface_exists(AuthResponseCode::class))->toBeTrue()
-        ->and(enum_exists(\Initearth\ThinkAuth\enum\AuthErrorCode::class))->toBeTrue()
-        ->and(is_subclass_of(\Initearth\ThinkAuth\enum\AuthErrorCode::class, AuthResponseCode::class))->toBeTrue()
-        ->and(is_subclass_of(\Initearth\ThinkAuth\enum\AuthErrorCode::class, \Initearth\ThinkResponse\contract\DescribedEnum::class))->toBeTrue()
-        ->and(is_subclass_of(AuthType::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
-        ->and(is_subclass_of(CheckMode::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
-        ->and(is_subclass_of(RuleRelation::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
-        ->and(is_subclass_of(AppDecision::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
-        ->and(class_exists(Auth::class))->toBeTrue();
+        ->and((new RoleSet([1, 'admin', null]))->all())->toBe([1, 'admin']);
+});
+
+it('does not bind request scoped context into the container', function (): void {
+    $service = (string) file_get_contents(dirname(__DIR__, 2) . '/src/Service.php');
+
+    expect($service)->not->toContain('AuthContext::class');
 });
 
 it('keeps the SQL schema complete', function (): void {

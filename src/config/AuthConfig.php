@@ -43,7 +43,7 @@ final class AuthConfig
      */
     public function __construct(array $config = [])
     {
-        $this->enabled        = (bool) ($config['auth_on'] ?? 1);
+        $this->enabled        = self::boolValue($config['auth_on'] ?? 1, true);
         $this->type           = AuthType::fromConfig($config['auth_type'] ?? 1);
         $this->userTable      = self::stringValue($config['auth_user'] ?? 'auth_user');
         $this->userPrimaryKey = self::stringValue($config['auth_user_pk'] ?? 'id');
@@ -78,6 +78,25 @@ final class AuthConfig
     public function isSuperAdmin(int $uid): bool
     {
         return in_array($uid, $this->superAdmins, true);
+    }
+
+    /**
+     * 只识别明确的布尔表示；其他类型或未知字符串回退默认值。
+     *
+     * @param bool|float|int|string|array<int|string, bool|float|int|string|null>|null $value
+     */
+    private static function boolValue(bool|float|int|string|array|null $value, bool $default): bool
+    {
+        return match (true) {
+            $value === true, $value === 1, $value === '1' => true,
+            $value === false, $value === 0 => false,
+            is_string($value) => match (strtolower($value)) {
+                'true', 'on', 'yes' => true,
+                '0', 'false', 'off', 'no', '' => false,
+                default => $default,
+            },
+            default => $default,
+        };
     }
 
     /**

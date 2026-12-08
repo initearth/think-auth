@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Initearth\ThinkAuth\adapter\think\Response as AuthResponseFactory;
 use Initearth\ThinkEnums\service\EnumService;
+use PHPUnit\Framework\Assert;
 use Initearth\ThinkResponse\Response as ThinkResponseService;
 use Initearth\ThinkResponse\Service as ThinkResponseServiceProvider;
 use think\App;
@@ -17,7 +18,10 @@ function authResponseFactory(): AuthResponseFactory
     (new ThinkResponseServiceProvider($app))->register();
     $app->boot();
 
-    return new AuthResponseFactory($app->make(ThinkResponseService::class));
+    $service = $app->make(ThinkResponseService::class);
+    Assert::assertInstanceOf(ThinkResponseService::class, $service);
+
+    return new AuthResponseFactory($service);
 }
 
 it('renders forbidden responses with the auth error code', function (): void {

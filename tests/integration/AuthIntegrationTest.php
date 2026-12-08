@@ -14,221 +14,166 @@ use Initearth\ThinkAuth\contract\RuleSource;
 use Initearth\ThinkAuth\enum\AuthType;
 use Initearth\ThinkAuth\facade\Auth as AuthFacade;
 use Initearth\ThinkAuth\model\Role;
-use Initearth\ThinkAuth\Service;
-use Initearth\ThinkEnums\service\EnumService;
-use Initearth\ThinkResponse\Service as ThinkResponseService;
-use think\App;
+use Initearth\ThinkAuth\Tests\Support\IntegrationEnvironment;
+use think\Request;
 use think\Response;
 
-it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
-    $runtime  = sys_get_temp_dir() . '/think-auth-integration-' . bin2hex(random_bytes(6));
-    $database = $runtime . '/rbac.sqlite';
-    mkdir($runtime . '/cache', 0777, true);
+beforeEach(function (): void {
+    IntegrationEnvironment::$current = IntegrationEnvironment::create();
+});
 
-    try {
-        $app = new App(dirname(__DIR__, 2));
+afterEach(function (): void {
+    $environment                     = IntegrationEnvironment::$current;
+    IntegrationEnvironment::$current = null;
 
-        $app->config->set([
-            'default'     => 'sqlite',
-            'connections' => [
-                'sqlite' => [
-                    'type'          => 'sqlite',
-                    'database'      => $database,
-                    'prefix'        => 'test_',
-                    'debug'         => true,
-                    'fields_strict' => false,
-                ],
-            ],
-        ], 'database');
+    $environment?->close();
+});
 
-        $app->config->set([
-            'default' => 'file',
-            'stores'  => [
-                'file' => [
-                    'type'   => 'file',
-                    'path'   => $runtime . '/cache' . DIRECTORY_SEPARATOR,
-                    'prefix' => 'auth_test_',
-                ],
-            ],
-        ], 'cache');
+it('runs basic RBAC and conditional rules against sqlite fixtures', function (): void {
+    $app = authIntegrationEnvironment()->app;
 
-        $app->config->set([
-            'default'  => 'file',
-            'channels' => [
-                'file' => [
-                    'type' => 'file',
-                    'path' => $runtime . '/log',
-                ],
-            ],
-        ], 'log');
+    $this->assertSame(1, $app->config->get('auth.auth_on'));
 
-        $app->config->set([
-            'auth_type'         => 1,
-            'auth_super_admins' => [99],
-            'middleware'        => [
-                'apps'    => [],
-                'rule'    => static fn (): string => 'user/index',
-                'user_id' => static fn (): int => 1,
-            ],
-        ], 'auth');
+    $authConfig = $app->make(AuthConfig::class);
+    $this->assertInstanceOf(AuthConfig::class, $authConfig);
 
-        $pdo = new PDO('sqlite:' . $database);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec('CREATE TABLE test_auth_rule (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, title TEXT, condition TEXT, status INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_role (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, status INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_role_user (user_id INTEGER, role_id INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_role_rule (role_id INTEGER, rule_id INTEGER)');
-        $pdo->exec('CREATE TABLE test_auth_user (id INTEGER PRIMARY KEY AUTOINCREMENT, score INTEGER)');
-        $pdo->exec("INSERT INTO test_auth_rule VALUES (1, 'user/index', '用户列表', '', 1)");
-        $pdo->exec("INSERT INTO test_auth_rule VALUES (2, 'grade1', '积分达标', '{score}>=100', 1)");
-        $pdo->exec("INSERT INTO test_auth_rule VALUES (3, 'disabled', '已禁用', '', 0)");
-        $pdo->exec("INSERT INTO test_auth_role VALUES (1, '编辑', 1)");
-        $pdo->exec("INSERT INTO test_auth_role VALUES (2, '停用角色', 0)");
-        $pdo->exec('INSERT INTO test_auth_role_user VALUES (1, 1), (1, 2)');
-        $pdo->exec('INSERT INTO test_auth_role_rule VALUES (1, 1), (1, 2), (2, 1)');
-        $pdo->exec('INSERT INTO test_auth_user VALUES (1, 150)');
+    $mwConfig = $app->make(MiddlewareConfig::class);
+    $this->assertInstanceOf(MiddlewareConfig::class, $mwConfig);
 
-        (new EnumService($app))->register();
-        (new ThinkResponseService($app))->register();
-        (new Service($app))->register();
-        $app->boot();
+    expect($authConfig->type)->toBe(AuthType::Realtime)
+        ->and($authConfig->userTable)->toBe('auth_user')
+        ->and($mwConfig->ruleResolver)->toBeInstanceOf(Closure::class);
 
-        $this->assertSame(1, $app->config->get('auth.auth_on'));
+    $this->assertInstanceOf(RuleRepository::class, $app->make(RuleSource::class));
+    $this->assertInstanceOf(AuthCache::class, $app->make(AuthCache::class));
+    $this->assertInstanceOf(ResponseFactory::class, $app->make(ResponseFactory::class));
+    $this->assertInstanceOf(ConditionParser::class, $app->make(ConditionParser::class));
 
-        /** @var AuthConfig $authConfig */
-        $authConfig = $app->make(AuthConfig::class);
-        $this->assertSame(AuthType::Realtime, $authConfig->type);
-        $this->assertSame('auth_user', $authConfig->userTable);
+    $auth = $app->make(Auth::class);
+    $this->assertInstanceOf(Auth::class, $auth);
 
-        /** @var MiddlewareConfig $mwConfig */
-        $mwConfig = $app->make(MiddlewareConfig::class);
-        $this->assertInstanceOf(Closure::class, $mwConfig->ruleResolver);
-        $this->assertInstanceOf(RuleRepository::class, $app->make(RuleSource::class));
-        $this->assertInstanceOf(AuthCache::class, $app->make(AuthCache::class));
-        $this->assertInstanceOf(ResponseFactory::class, $app->make(ResponseFactory::class));
-        $this->assertInstanceOf(ConditionParser::class, $app->make(ConditionParser::class));
+    expect($auth->check('user/index', 1))->toBeTrue()
+        ->and($auth->check('grade1', 1))->toBeTrue()
+        ->and($auth->check('disabled', 1))->toBeFalse()
+        ->and($auth->check('anything', 99))->toBeTrue()
+        ->and($auth->hasRole(1, '编辑'))->toBeTrue()
+        ->and($auth->hasRole(1, '停用角色'))->toBeFalse()
+        ->and($auth->roleIds(1))->toBe([1])
+        ->and($auth->rules(1))->toContain('grade1');
+});
 
-        /** @var Auth $auth */
-        $auth = $app->make(Auth::class);
-        $this->assertInstanceOf(Auth::class, $auth);
-        $this->assertTrue($auth->check('user/index', 1));
-        $this->assertTrue($auth->check('grade1', 1));
-        $this->assertFalse($auth->check('disabled', 1));
-        $this->assertTrue($auth->check('anything', 99));
-        $this->assertTrue($auth->hasRole(1, '编辑'));
-        $this->assertFalse($auth->hasRole(1, '停用角色'));
-        $this->assertSame([1], $auth->roleIds(1));
-        $this->assertContains('grade1', $auth->rules(1));
+it('writes, reads and clears cached rule lists', function (): void {
+    $app   = authIntegrationEnvironment()->app;
+    $cache = $app->make(AuthCache::class);
+    $this->assertInstanceOf(AuthCache::class, $cache);
 
-        /** @var Auth $facadeResolved */
-        $facadeResolved = AuthFacade::instance();
-        $this->assertInstanceOf(Auth::class, $facadeResolved);
-        $this->assertTrue(AuthFacade::check('user/index', 1));
-        $this->assertTrue(AuthFacade::hasRole(1, '编辑'));
+    $cache->putRuleList('integration:list', ['user/index'], 60);
 
-        /** @var AuthCache $cache */
-        $cache = $app->make(AuthCache::class);
-        $cache->putRuleList('integration:list', ['user/index'], 60);
-        $this->assertSame(['user/index'], $cache->ruleList('integration:list'));
-        $this->assertTrue($cache->hasRuleList('integration:list'));
-        $cache->forget('integration:list');
-        $this->assertNull($cache->ruleList('integration:list'));
+    expect($cache->ruleList('integration:list'))->toBe(['user/index'])
+        ->and($cache->hasRuleList('integration:list'))->toBeTrue();
 
-        $cachedConfig = new AuthConfig(['auth_type' => 2, 'auth_cache_prefix' => 'cached']);
-        /** @var Auth $cachedAuth */
-        $cachedAuth = $app->make(Auth::class, ['config' => $cachedConfig], true);
-        $cachedAuth->rules(1, AuthType::Cached);
-        $this->assertNotNull($cache->ruleList('cached_auth_list_1:2'));
-        $cachedAuth->clearCache(1, AuthType::Cached);
-        $this->assertNull($cache->ruleList('cached_auth_list_1:2'));
+    $cache->forget('integration:list');
 
-        /** @var AuthCheck $middleware */
-        $middleware = $app->make(AuthCheck::class);
-        /** @var \think\Request $request */
-        $request = $app->make('request');
-        $next    = static fn (\think\Request $req): Response => Response::create('ok', 'html', 200);
+    expect($cache->ruleList('integration:list'))->toBeNull()
+        ->and($cache->hasRuleList('integration:list'))->toBeFalse();
 
-        $passed = $middleware->handle($request, $next);
-        $this->assertSame(200, $passed->getCode());
+    $cachedConfig = new AuthConfig(['auth_type' => 2, 'auth_cache_prefix' => 'cached']);
+    $cachedAuth   = $app->make(Auth::class, ['config' => $cachedConfig], true);
+    $this->assertInstanceOf(Auth::class, $cachedAuth);
 
-        /** @var AuthCheck $denyMiddleware */
-        $denyMiddleware = $app->make(AuthCheck::class, [
-            'config' => new MiddlewareConfig([
-                'rule'    => static fn (): string => 'missing/rule',
-                'user_id' => static fn (): int => 1,
-            ]),
-        ], true);
-        $denied = $denyMiddleware->handle($request, $next);
-        $this->assertInstanceOf(Response::class, $denied);
-        $this->assertSame(403, $denied->getCode());
+    $cachedAuth->rules(1, AuthType::Cached);
 
-        /** @var AuthCache $cache */
-        $cache = $app->make(AuthCache::class);
-        $app->cache->set('integration_uid', 1);
+    expect($cache->ruleList('cached_auth_list_1:2'))->not->toBeNull();
 
-        /** @var AuthCheck $allowMiddleware */
-        $allowMiddleware = $app->make(AuthCheck::class, [
-            'config' => new MiddlewareConfig([
-                'allow'   => ['user/index'],
-                'rule'    => static fn (): string => 'user/index',
-                'user_id' => static fn (): int => 0,
-            ]),
-        ], true);
-        $this->assertSame(200, $allowMiddleware->handle($request, $next)->getCode());
+    $cachedAuth->clearCache(1, AuthType::Cached);
 
-        /** @var AuthCheck $cachedUidMiddleware */
-        $cachedUidMiddleware = $app->make(AuthCheck::class, [
-            'config' => new MiddlewareConfig([
-                'rule'    => static fn (): string => 'user/index',
-                'user_id' => 'integration_uid',
-            ]),
-        ], true);
-        $this->assertSame(200, $cachedUidMiddleware->handle($request, $next)->getCode());
+    expect($cache->ruleList('cached_auth_list_1:2'))->toBeNull();
+});
 
-        /** @var AuthCheck $deniedAppMiddleware */
-        $deniedAppMiddleware = $app->make(AuthCheck::class, [
-            'config' => new MiddlewareConfig([
-                'apps'        => ['other'],
-                'fail_closed' => true,
-            ]),
-        ], true);
-        $this->assertSame(403, $deniedAppMiddleware->handle($request, $next)->getCode());
+it('resolves auth through the facade', function (): void {
+    authIntegrationEnvironment();
 
-        Role::destroy(2);
-        $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM test_auth_role_rule WHERE role_id = 2')->fetchColumn());
-        $this->assertSame(1, $auth->deleteUserData(1));
-        $this->assertFalse($auth->check('user/index', 1));
+    $facadeResolved = AuthFacade::instance();
+    $this->assertInstanceOf(Auth::class, $facadeResolved);
 
-        try {
-            $app->db->close();
-        } catch (\Throwable) {
-            // Connection manager may not expose close() in every framework build.
-        }
+    expect(AuthFacade::check('user/index', 1))->toBeTrue()
+        ->and(AuthFacade::hasRole(1, '编辑'))->toBeTrue();
+});
 
-        unset($pdo, $app);
-        gc_collect_cycles();
-    } finally {
-        $remove = static function (string $path) use (&$remove): void {
-            if (is_dir($path)) {
-                foreach (scandir($path) ?: [] as $item) {
-                    if ($item === '.' || $item === '..') {
-                        continue;
-                    }
+it('allows and denies requests through the middleware', function (): void {
+    $app = authIntegrationEnvironment()->app;
 
-                    $remove($path . DIRECTORY_SEPARATOR . $item);
-                }
+    $middleware = $app->make(AuthCheck::class);
+    $this->assertInstanceOf(AuthCheck::class, $middleware);
 
-                @rmdir($path);
+    $request = $app->make('request');
+    $this->assertInstanceOf(Request::class, $request);
 
-                return;
-            }
+    $next = static fn (Request $current): Response => Response::create('ok', 'html', 200);
 
-            if (is_file($path) || is_link($path)) {
-                @unlink($path);
-            }
-        };
+    expect($middleware->handle($request, $next)->getCode())->toBe(200);
 
-        gc_collect_cycles();
-        $remove($runtime);
-    }
+    $denyMiddleware = $app->make(AuthCheck::class, [
+        'config' => new MiddlewareConfig([
+            'rule'    => static fn (): string => 'missing/rule',
+            'user_id' => static fn (): int => 1,
+        ]),
+    ], true);
+    $this->assertInstanceOf(AuthCheck::class, $denyMiddleware);
+
+    expect($denyMiddleware->handle($request, $next)->getCode())->toBe(403);
+
+    $app->cache->set('integration_uid', 1);
+
+    $allowMiddleware = $app->make(AuthCheck::class, [
+        'config' => new MiddlewareConfig([
+            'allow'   => ['user/index'],
+            'rule'    => static fn (): string => 'user/index',
+            'user_id' => static fn (): int => 0,
+        ]),
+    ], true);
+    $this->assertInstanceOf(AuthCheck::class, $allowMiddleware);
+
+    expect($allowMiddleware->handle($request, $next)->getCode())->toBe(200);
+
+    $cachedUidMiddleware = $app->make(AuthCheck::class, [
+        'config' => new MiddlewareConfig([
+            'rule'    => static fn (): string => 'user/index',
+            'user_id' => 'integration_uid',
+        ]),
+    ], true);
+    $this->assertInstanceOf(AuthCheck::class, $cachedUidMiddleware);
+
+    expect($cachedUidMiddleware->handle($request, $next)->getCode())->toBe(200);
+
+    $deniedAppMiddleware = $app->make(AuthCheck::class, [
+        'config' => new MiddlewareConfig([
+            'apps'        => ['other'],
+            'fail_closed' => true,
+        ]),
+    ], true);
+    $this->assertInstanceOf(AuthCheck::class, $deniedAppMiddleware);
+
+    expect($deniedAppMiddleware->handle($request, $next)->getCode())->toBe(403);
+});
+
+it('removes role assignments and user data with cache cleanup', function (): void {
+    $environment = authIntegrationEnvironment();
+    $app         = $environment->app;
+    $pdo         = $environment->pdo;
+
+    Role::destroy(2);
+
+    $statement = $pdo->query('SELECT COUNT(*) FROM test_auth_role_rule WHERE role_id = 2');
+    $this->assertInstanceOf(\PDOStatement::class, $statement);
+
+    $remainingRules = (int) $statement->fetchColumn();
+    $statement->closeCursor();
+
+    $auth = $app->make(Auth::class);
+    $this->assertInstanceOf(Auth::class, $auth);
+
+    expect($remainingRules)->toBe(0)
+        ->and($auth->deleteUserData(1))->toBe(1)
+        ->and($auth->check('user/index', 1))->toBeFalse();
 });

@@ -44,14 +44,14 @@ return [
         // 无需认证的规则白名单，支持完整匹配与前缀通配，如 user/login、user/*
         'allow' => [],
 
-        // 用户 ID 来源：推荐用闭包从可信登录态返回 fn(Request $request): int；
-        // 字符串会被当作 Cache 键名读取；不从请求参数读取，避免伪造
-        'user_id' => 'uid',
+        // 用户 ID 来源：必须显式配置为闭包（从可信登录态返回 fn(Request $request): int）
+        // 或带命名空间的缓存键名；不从请求参数读取，避免伪造；留空视为无登录用户
+        'user_id' => null,
 
         // 规则名生成闭包 fn(Request $request): string，留空使用 {控制器}/{方法}
         'rule' => null,
 
-        // 未授权响应闭包 fn(Request $request): Response，留空返回 403 文本
+        // 未授权响应闭包 fn(Request $request): Response，留空返回 403000 统一业务响应
         'deny' => null,
     ],
 ];

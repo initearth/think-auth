@@ -2,11 +2,16 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          backupGlobals="false"
+         beStrictAboutChangesToGlobalState="true"
+         beStrictAboutOutputDuringTests="true"
          bootstrap="tests/bootstrap.php"
          cacheDirectory="build/phpunit"
          colors="true"
+         executionOrder="random"
+         failOnDeprecation="true"
          failOnWarning="true"
-         failOnRisky="true">
+         failOnRisky="true"
+         resolveDependencies="true">
     <testsuites>
         <testsuite name="Auth">
             <directory suffix="Test.php">tests/auth</directory>

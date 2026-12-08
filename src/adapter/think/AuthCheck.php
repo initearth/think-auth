@@ -100,6 +100,10 @@ final class AuthCheck
     {
         $source = $this->config->userIdSource;
 
+        if ($source === null) {
+            return 0;
+        }
+
         $value = $source instanceof Closure
             ? $source($request)
             : ($source === '' ? null : $this->cache->value($source));

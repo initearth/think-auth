@@ -29,6 +29,18 @@ it('normalizes typed auth configuration', function (): void {
         ->and($config->isSuperAdmin(0))->toBeFalse();
 });
 
+it('normalizes boolean strings for auth_on', function (): void {
+    foreach (['TRUE', 'On', 'YES', '1'] as $value) {
+        expect((new AuthConfig(['auth_on' => $value]))->enabled)->toBeTrue();
+    }
+
+    foreach (['FALSE', 'Off', 'NO', '0', ''] as $value) {
+        expect((new AuthConfig(['auth_on' => $value]))->enabled)->toBeFalse();
+    }
+
+    expect((new AuthConfig(['auth_on' => 'unknown']))->enabled)->toBeTrue();
+});
+
 it('uses safe auth configuration defaults', function (): void {
     $config = new AuthConfig();
 

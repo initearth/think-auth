@@ -47,6 +47,10 @@ final class Auth
         RuleRelation $relation = RuleRelation::Any,
         ?AuthContext $context = null,
     ): bool {
+        if ($uid <= 0) {
+            return false;
+        }
+
         $type ??= $this->config->type;
 
         if (!$this->config->enabled || $this->config->isSuperAdmin($uid)) {
@@ -109,12 +113,16 @@ final class Auth
         ?AuthType $type = null,
         ?AuthContext $context = null
     ): array {
+        if ($uid <= 0) {
+            return [];
+        }
+
         $type ??= $this->config->type;
         $context ??= new AuthContext();
         $storeKey = $this->cacheKey($uid, $type);
 
         return $context->ruleList($storeKey, function () use ($uid, $context, $storeKey): array {
-            if ($this->config->type->usesCache()) {
+            if ($this->config->type->usesCache() && $this->cache->hasRuleList($storeKey)) {
                 $cached = $this->cache->ruleList($storeKey);
 
                 if ($cached !== null) {
@@ -166,6 +174,10 @@ final class Auth
      */
     public function roleRecords(int $uid, ?AuthContext $context = null): array
     {
+        if ($uid <= 0) {
+            return [];
+        }
+
         $context ??= new AuthContext();
 
         return $context->roleRecords($uid, function () use ($uid, $context): array {
@@ -180,6 +192,10 @@ final class Auth
      */
     public function roleIds(int $uid, ?AuthContext $context = null): array
     {
+        if ($uid <= 0) {
+            return [];
+        }
+
         $context ??= new AuthContext();
 
         return $context->roleIds($uid, fn (): array => $this->source->roleIds($uid));
@@ -221,7 +237,7 @@ final class Auth
         $owned = $this->roleIdentities($uid, $context);
 
         foreach ($this->iterateRoles($roles instanceof RoleSet ? $roles : new RoleSet($roles)) as $role) {
-            if ($this->containsIdentity($role, $owned)) {
+            if ($this->matchesIdentity($role, $owned)) {
                 return true;
             }
         }
@@ -243,7 +259,7 @@ final class Auth
         $owned = $this->roleIdentities($uid, $context);
 
         foreach ($this->iterateRoles($set) as $role) {
-            if (!$this->containsIdentity($role, $owned)) {
+            if (!$this->matchesIdentity($role, $owned)) {
                 return false;
             }
         }
@@ -253,6 +269,10 @@ final class Auth
 
     public function clearCache(int $uid, ?AuthType $type = null, ?AuthContext $context = null): void
     {
+        if ($uid <= 0) {
+            return;
+        }
+
         $indexKey = $this->cacheIndexKey($uid);
 
         if ($type !== null) {
@@ -285,6 +305,10 @@ final class Auth
      */
     public function deleteUserData(int $uid): int
     {
+        if ($uid <= 0) {
+            return 0;
+        }
+
         $deleted = $this->source->deleteUserRoles($uid);
         $this->clearCache($uid);
 
@@ -302,37 +326,36 @@ final class Auth
     }
 
     /**
-     * @return list<int|string>
+     * @return array{ids: list<int>, titles: list<string>}
      */
     private function roleIdentities(int $uid, ?AuthContext $context): array
     {
-        $identities = [];
+        $ids    = [];
+        $titles = [];
 
         foreach ($this->roleRecords($uid, $context) as $role) {
             if (isset($role['id'])) {
-                $identities[] = (int) $role['id'];
+                $ids[] = (int) $role['id'];
             }
 
             if (isset($role['title'])) {
-                $identities[] = (string) $role['title'];
+                $titles[] = (string) $role['title'];
             }
         }
 
-        return $identities;
+        return ['ids' => $ids, 'titles' => $titles];
     }
 
     /**
-     * @param list<int|string> $owned
+     * 整数只匹配角色 ID，字符串只匹配角色标题；两者均使用严格比较。
+     *
+     * @param array{ids: list<int>, titles: list<string>} $owned
      */
-    private function containsIdentity(int|string $role, array $owned): bool
+    private function matchesIdentity(int|string $role, array $owned): bool
     {
-        foreach ($owned as $identity) {
-            if ($this->parser->equals($role, $identity)) {
-                return true;
-            }
-        }
-
-        return false;
+        return is_int($role)
+            ? in_array($role, $owned['ids'], true)
+            : in_array($role, $owned['titles'], true);
     }
 
     /**

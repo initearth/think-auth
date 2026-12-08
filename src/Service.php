@@ -16,7 +16,6 @@ use Initearth\ThinkAuth\contract\RuleSource;
 use Initearth\ThinkAuth\adapter\think\AuthCheck;
 use Initearth\ThinkAuth\adapter\think\Response;
 use Initearth\ThinkAuth\Auth as AuthService;
-use Initearth\ThinkAuth\auth\AuthContext;
 use Initearth\ThinkAuth\auth\ConditionParser;
 use Initearth\ThinkAuth\auth\RuleRepository;
 use think\App;
@@ -53,9 +52,6 @@ class Service extends BaseService
         );
         $this->app->bind(RuleSource::class, RuleRepository::class);
         $this->app->bind(ResponseFactory::class, Response::class);
-
-        // 请求级上下文用工厂绑定，确保每次 make 都是全新实例
-        $this->app->bind(AuthContext::class, static fn (): AuthContext => new AuthContext());
 
         // 显式声明核心服务的构造过程，门面与容器解析走同一条路径
         $this->app->bind(AuthService::class, static function (

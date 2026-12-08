@@ -14,6 +14,9 @@ hero:
     - theme: alt
       text: 在 GitHub 查看
       link: https://github.com/initearth/think-auth
+    - theme: alt
+      text: 更新日志
+      link: https://github.com/initearth/think-auth/blob/main/CHANGELOG.md
 
 features:
   - title: 三层 RBAC 模型

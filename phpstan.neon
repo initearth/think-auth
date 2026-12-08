@@ -1,7 +1,12 @@
+includes:
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+
 parameters:
     level: 9
     paths:
         - src
+        - tests
     tmpDir: build/phpstan
     typeAliases:
         AuthScalar: 'bool|float|int|string|null'

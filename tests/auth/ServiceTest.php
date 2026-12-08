@@ -12,7 +12,6 @@ use Initearth\ThinkAuth\adapter\think\AuthCheck;
 use Initearth\ThinkAuth\adapter\think\Response;
 use Initearth\ThinkAuth\Service;
 use Initearth\ThinkAuth\Auth as AuthService;
-use Initearth\ThinkAuth\auth\AuthContext;
 use Initearth\ThinkAuth\auth\RuleRepository;
 use think\App;
 use think\Cache as ThinkCache;
@@ -68,6 +67,8 @@ it('binds typed configuration and request scoped factories into the container', 
 
     (new Service($app))->register();
 
+    $this->assertIsArray($capturedSet);
+
     expect($instances[AuthConfig::class]->enabled)->toBeFalse()
         ->and($instances[AuthConfig::class]->cachePrefix)->toBe('tenant')
         ->and($instances[MiddlewareConfig::class]->apps)->toBe(['admin'])
@@ -77,13 +78,6 @@ it('binds typed configuration and request scoped factories into the container', 
         ->and($bindings[RuleSource::class])->toBe(RuleRepository::class)
         ->and($bindings[ResponseFactory::class])->toBe(Response::class)
         ->and($bindings[AuthService::class])->toBeInstanceOf(Closure::class)
-        ->and($bindings[AuthCheck::class])->toBeInstanceOf(Closure::class);
-
-    $context1 = ($bindings[AuthContext::class])();
-    $context2 = ($bindings[AuthContext::class])();
-
-    expect($context1)->toBeInstanceOf(AuthContext::class)
-        ->and($context2)->toBeInstanceOf(AuthContext::class)
-        ->and($context1)->not->toBe($context2)
+        ->and($bindings[AuthCheck::class])->toBeInstanceOf(Closure::class)
         ->and($bindings[AuthCache::class]($app))->toBeInstanceOf(Cache::class);
 });

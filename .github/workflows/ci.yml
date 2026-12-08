@@ -12,10 +12,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   qa:
     name: PHP 8.4 QA
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
@@ -27,16 +32,11 @@ jobs:
           php-version: '8.4'
           extensions: mbstring, pdo_sqlite
           coverage: none
+          cache: composer
           tools: composer:v2
-
-      - name: Validate composer.json
-        run: composer validate --strict
 
       - name: Install dependencies
         run: composer update --no-interaction --prefer-dist --no-progress
 
-      - name: Run PHPStan
-        run: vendor/bin/phpstan analyse --no-progress --memory-limit=512M
-
-      - name: Run Pest
-        run: vendor/bin/pest
+      - name: Run QA
+        run: composer qa

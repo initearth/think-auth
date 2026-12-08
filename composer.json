@@ -8,16 +8,22 @@
         "auth",
         "rbac",
         "permission",
-        "access-control"
+        "access-control",
+        "thinkphp8",
+        "middleware",
+        "swoole",
+        "condition-rule"
     ],
     "support": {
         "issues": "https://github.com/initearth/think-auth/issues",
         "source": "https://github.com/initearth/think-auth/tree/main",
-        "docs": "https://initearth.github.io/think-auth/"
+        "docs": "https://initearth.github.io/think-auth/",
+        "changelog": "https://github.com/initearth/think-auth/blob/main/CHANGELOG.md"
     },
     "require": {
         "ext-json": "*",
         "ext-mbstring": "*",
+        "ext-pdo": "*",
         "initearth/think-enums": "^2.0",
         "initearth/think-response": "^9.0",
         "php": "^8.4",
@@ -53,13 +59,15 @@
         }
     },
     "scripts": {
-        "test": "@test:pest",
+        "validate:strict": "composer validate --strict",
+        "test": "@qa",
         "test:unit": "vendor/bin/pest --testsuite=Auth",
         "test:structure": "vendor/bin/pest --testsuite=Structure",
         "test:integration": "vendor/bin/pest --testsuite=Integration",
         "test:pest": "vendor/bin/pest",
         "phpstan": "vendor/bin/phpstan analyse --no-progress --memory-limit=512M",
         "qa": [
+            "@validate:strict",
             "@phpstan",
             "@test:pest"
         ]
@@ -67,6 +75,7 @@
     "minimum-stability": "stable",
     "require-dev": {
         "pestphp/pest": "^3.8",
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-phpunit": "^2.0"
     }
 }

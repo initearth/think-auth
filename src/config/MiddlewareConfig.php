@@ -20,7 +20,7 @@ final class MiddlewareConfig
     public private(set) array $allow;
 
     public private(set) bool $failClosed;
-    public private(set) Closure|string $userIdSource;
+    public private(set) Closure|string|null $userIdSource;
     public private(set) ?Closure $ruleResolver;
     public private(set) ?Closure $denyResolver;
 
@@ -31,14 +31,17 @@ final class MiddlewareConfig
     {
         $apps         = $config['apps'] ?? [];
         $allow        = $config['allow'] ?? [];
-        $source       = $config['user_id'] ?? 'uid';
+        $source       = $config['user_id'] ?? null;
         $ruleResolver = $config['rule'] ?? null;
         $denyResolver = $config['deny'] ?? null;
 
         $this->apps         = self::stringList($apps);
         $this->allow        = self::stringList($allow);
-        $this->failClosed   = (bool) ($config['fail_closed'] ?? true);
-        $this->userIdSource = $source instanceof Closure ? $source : self::stringValue($source);
+        $this->failClosed   = self::boolValue($config['fail_closed'] ?? true, true);
+        $this->userIdSource = match (true) {
+            $source instanceof Closure, $source === null => $source,
+            default => self::stringValue($source),
+        };
         $this->ruleResolver = $ruleResolver instanceof Closure ? $ruleResolver : null;
         $this->denyResolver = $denyResolver instanceof Closure ? $denyResolver : null;
     }
@@ -71,6 +74,25 @@ final class MiddlewareConfig
         }
 
         return false;
+    }
+
+    /**
+     * 只识别明确的布尔表示；其他类型或未知字符串回退默认值。
+     *
+     * @param bool|float|int|string|array<int|string, bool|float|int|string|null>|Closure|null $value
+     */
+    private static function boolValue(bool|float|int|string|array|Closure|null $value, bool $default): bool
+    {
+        return match (true) {
+            $value === true, $value === 1, $value === '1' => true,
+            $value === false, $value === 0 => false,
+            is_string($value) => match (strtolower($value)) {
+                'true', 'on', 'yes' => true,
+                '0', 'false', 'off', 'no', '' => false,
+                default => $default,
+            },
+            default => $default,
+        };
     }
 
     /**

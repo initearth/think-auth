@@ -29,6 +29,23 @@ it('normalizes middleware lists and decisions', function (): void {
         ->and($config->isAllowed('secret'))->toBeFalse();
 });
 
+it('normalizes boolean strings for fail_closed', function (): void {
+    foreach (['TRUE', 'On', 'YES', '1'] as $value) {
+        expect((new MiddlewareConfig(['fail_closed' => $value]))->failClosed)->toBeTrue();
+    }
+
+    foreach (['FALSE', 'Off', 'NO', '0', ''] as $value) {
+        expect((new MiddlewareConfig(['fail_closed' => $value]))->failClosed)->toBeFalse();
+    }
+
+    expect((new MiddlewareConfig(['fail_closed' => 'unknown']))->failClosed)->toBeTrue();
+});
+
+it('defaults the user id source to null', function (): void {
+    expect((new MiddlewareConfig())->userIdSource)->toBeNull()
+        ->and((new MiddlewareConfig(['user_id' => null]))->userIdSource)->toBeNull();
+});
+
 it('authorizes every application when middleware apps are empty', function (): void {
     $config = new MiddlewareConfig(['allow' => ['*']]);
 

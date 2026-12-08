@@ -116,6 +116,6 @@ final class AuthCheck
 
         return $resolver instanceof Closure
             ? $this->responses->create($resolver, $request)
-            : $this->responses->forbidden('403 未授权访问');
+            : $this->responses->forbidden('');
     }
 }

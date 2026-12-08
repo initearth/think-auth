@@ -12,7 +12,7 @@ ThinkPHP 8 的 RBAC 权限认证扩展。规则、角色、用户三层模型，
 - URL 参数认证：规则名可携带 GET 参数，在节点匹配之外追加校验。
 - 认证中间件支持多应用、白名单、可信登录态取 UID 与自定义拒绝响应。
 - `Auth` 服务无状态，`AuthContext` 按请求创建，适合 Think-Swoole 常驻 worker。
-- 数据源、缓存与响应策略通过契约解耦，可替换；可选接入 `think-response` 统一响应。
+- 数据源、缓存与响应策略通过契约解耦，可替换；内置 `think-response` 统一响应与 `think-enums` 错误码文案。
 
 ## 文档
 
@@ -27,14 +27,17 @@ ThinkPHP 8 的 RBAC 权限认证扩展。规则、角色、用户三层模型，
 - [URL 参数认证](https://initearth.github.io/think-auth/guide/url-params)
 - [缓存](https://initearth.github.io/think-auth/guide/cache)
 - [配置参考](https://initearth.github.io/think-auth/guide/configuration)
-- [统一响应集成](https://initearth.github.io/think-auth/guide/response-integration)
+- [统一响应与错误码](https://initearth.github.io/think-auth/guide/response-integration)
 - [API 参考](https://initearth.github.io/think-auth/api/)
 - [常见问题](https://initearth.github.io/think-auth/guide/faq)
 
 ## 环境要求
 
 - PHP `^8.4`
+- `ext-json`、`ext-mbstring`
 - `topthink/framework` `^8.1`
+- `initearth/think-response` `^9.0`
+- `initearth/think-enums` `^2.0`
 - PDO 扩展及目标数据库驱动（MySQL 为 `pdo_mysql`）
 - MySQL 8+（建表语句使用 MySQL 语法，外键补充依赖 `information_schema`）
 
@@ -361,18 +364,11 @@ $auth->clearCache($uid, AuthType::Cached); // 只清理 auth_type = 2 分组
 
 多应用或共用缓存时，请为各应用设置不同的 `auth_cache_prefix`，并设置非零 `auth_cache_ttl`。详见 [缓存](https://initearth.github.io/think-auth/guide/cache)。
 
-## 接入 think-response（可选）
+## 统一响应与错误码
 
-项目已使用 `think-response` 时，可把拒绝响应接入统一业务码与枚举文案，无需修改 `think-auth` 的依赖：
+`think-auth` 直接依赖 `initearth/think-response ^9.0` 与 `initearth/think-enums ^2.0`，默认拒绝响应由 `think-response` 渲染为 `AuthErrorCode::Forbidden`（`403000`）统一业务响应，无需再绑定适配器。仍可通过 `ResponseFactory` 契约覆盖实现。
 
-```php
-use Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory as ThinkResponseFactory;
-use Initearth\ThinkAuth\contract\ResponseFactory;
-
-$this->app->bind(ResponseFactory::class, ThinkResponseFactory::class);
-```
-
-适配器使用 `ResponseCode::FORBIDDEN`（`403000`）调用 `Initearth\ThinkResponse\Response::error()`。宿主需自行安装 `think-response ^9.0` 并注册其服务；未安装时不要绑定该适配器。详见 [统一响应集成](https://initearth.github.io/think-auth/guide/response-integration)。
+这是破坏性变更：默认拒绝响应不再是 HTML 文本。详见 [统一响应与错误码](https://initearth.github.io/think-auth/guide/response-integration)。
 
 ## 命令行
 
@@ -414,13 +410,12 @@ src/
 ├── Service.php                ThinkPHP 服务注册
 ├── config.php                 默认配置
 ├── adapter/think/             ThinkPHP 适配层：Cache / Response / AuthCheck
-├── adapter/thinkresponse/     可选：think-response 拒绝响应桥接
 ├── auth/                      AuthContext / ConditionParser / RuleRepository
 ├── command/                   auth:config / auth:install
 ├── config/                    AuthConfig / MiddlewareConfig
-├── contract/                  AuthCache / RuleSource / ResponseFactory
+├── contract/                  AuthCache / RuleSource / ResponseFactory / ResponseCode
 ├── database/auth.sql
-├── enum/
+├── enum/                      AuthType / CheckMode / RuleRelation / AppDecision / AuthErrorCode
 ├── facade/Auth.php
 ├── model/
 └── value/

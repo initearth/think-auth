@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Initearth\ThinkAuth\Auth;
 use Initearth\ThinkAuth\adapter\think\AuthCheck;
-use Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory as ThinkResponseFactory;
+use Initearth\ThinkAuth\contract\ResponseCode as AuthResponseCode;
 use Initearth\ThinkAuth\adapter\think\Cache;
 use Initearth\ThinkAuth\adapter\think\Response;
 use Initearth\ThinkAuth\auth\AuthContext;
@@ -33,8 +33,10 @@ it('keeps PSR-4 and ThinkPHP integration metadata aligned', function (): void {
         ->and($composer['extra']['think']['services'] ?? [])->toContain(Service::class)
         ->and($composer['extra']['think']['config']['auth'] ?? null)->toBe('src/config.php')
         ->and($composer['support']['docs'] ?? null)->toBe('https://initearth.github.io/think-auth/')
-        ->and(isset($composer['require']['initearth/think-response']))->toBeFalse()
-        ->and(isset($composer['require']['initearth/think-enums']))->toBeFalse()
+        ->and($composer['require']['initearth/think-response'] ?? null)->toBe('^9.0')
+        ->and($composer['require']['initearth/think-enums'] ?? null)->toBe('^2.0')
+        ->and($composer['require']['ext-json'] ?? null)->toBe('*')
+        ->and($composer['require']['ext-mbstring'] ?? null)->toBe('*')
         ->and($composer['config']['sort-packages'] ?? false)->toBeTrue()
         ->and(isset($composer['autoload']['files']))->toBeFalse()
         ->and(isset($composer['prefer-stable']))->toBeFalse();
@@ -49,7 +51,6 @@ it('uses the think-orm style source layout', function (): void {
         'src/adapter/think/AuthCheck.php',
         'src/adapter/think/Cache.php',
         'src/adapter/think/Response.php',
-        'src/adapter/thinkresponse/ResponseFactory.php',
         'src/auth/AuthContext.php',
         'src/auth/ConditionParser.php',
         'src/auth/RuleRepository.php',
@@ -58,10 +59,12 @@ it('uses the think-orm style source layout', function (): void {
         'src/config/AuthConfig.php',
         'src/config/MiddlewareConfig.php',
         'src/contract/AuthCache.php',
+        'src/contract/ResponseCode.php',
         'src/contract/ResponseFactory.php',
         'src/contract/RuleSource.php',
         'src/database/auth.sql',
         'src/enum/AppDecision.php',
+        'src/enum/AuthErrorCode.php',
         'src/enum/AuthType.php',
         'src/enum/CheckMode.php',
         'src/enum/RuleRelation.php',
@@ -128,7 +131,14 @@ it('keeps contracts, facade, enums, and value objects usable', function (): void
         ->and((new MiddlewareConfig(['apps' => ['Admin']]))->decisionFor('admin'))->toBe(AppDecision::Authorize)
         ->and((new RuleName('POST/Index?B=2'))->node)->toBe('post/index')
         ->and((new RoleSet([1, 'admin', null]))->all())->toBe([1, 'admin'])
-        ->and(is_subclass_of(ThinkResponseFactory::class, ResponseFactory::class))->toBeTrue()
+        ->and(interface_exists(AuthResponseCode::class))->toBeTrue()
+        ->and(enum_exists(\Initearth\ThinkAuth\enum\AuthErrorCode::class))->toBeTrue()
+        ->and(is_subclass_of(\Initearth\ThinkAuth\enum\AuthErrorCode::class, AuthResponseCode::class))->toBeTrue()
+        ->and(is_subclass_of(\Initearth\ThinkAuth\enum\AuthErrorCode::class, \Initearth\ThinkResponse\contract\DescribedEnum::class))->toBeTrue()
+        ->and(is_subclass_of(AuthType::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
+        ->and(is_subclass_of(CheckMode::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
+        ->and(is_subclass_of(RuleRelation::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
+        ->and(is_subclass_of(AppDecision::class, \Initearth\ThinkEnums\contract\EnhancedEnum::class))->toBeTrue()
         ->and(class_exists(Auth::class))->toBeTrue();
 });
 

@@ -6,7 +6,20 @@
 
 ### Added
 
-- 新增可选的 `Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory`，宿主可在已安装 `think-response` 时把认证拒绝响应接入统一业务码与枚举文案；`think-auth` 本身不新增运行时依赖。
+- 新增 `AuthErrorCode` 认证业务码枚举（401/403/500 段）与 `ResponseCode` 契约，接入 `think-response` / `think-enums` 的状态、文案与多语言能力。
+- 新增 `AuthErrorCode` 与四个核心枚举的内置文案，可通过 `enums` 语言包覆盖。
+
+### Changed
+
+- **破坏性**：`think-response ^9.0`、`think-enums ^2.0`、`ext-json`、`ext-mbstring` 成为硬依赖，默认拒绝响应改为 `403000` 统一业务响应。
+- **破坏性**：`AuthType`、`CheckMode`、`RuleRelation`、`AppDecision` 均使用 `EnumEnhance` 并实现 `EnhancedEnum`。
+- CI 在推送 `v*` tag 时同步执行 QA，并改用 `composer validate --strict` 与 `composer update`。
+- Composer 发布包排除文档站、npm 文件与静态分析配置。
+- 库包不再跟踪 `composer.lock`。
+
+### Removed
+
+- 移除可选的 `adapter\thinkresponse\ResponseFactory` 桥接与对应 PHPStan 例外，不再需要宿主按需绑定。
 
 ### Fixed
 
@@ -15,12 +28,6 @@
 - 修正 `ConditionParser::matches()` 将嵌套数组参数压平为空串，导致嵌套 GET 参数约束被绕过的问题。
 - 统一集成测试目录为 `tests/integration`，避免大小写敏感文件系统上 CI 收集不到测试。
 - 过滤 `auth_super_admins` 中的非法与非正值，避免 UID `0` 被意外授予超级管理员权限。
-
-### Changed
-
-- CI 在推送 `v*` tag 时同步执行 QA，并改用 `composer validate --strict` 与 `composer update`。
-- Composer 发布包排除文档站、npm 文件与静态分析配置。
-- 库包不再跟踪 `composer.lock`。
 
 ## [1.3.0] - 2026-12-08
 

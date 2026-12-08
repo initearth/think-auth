@@ -6,11 +6,17 @@ namespace Initearth\ThinkAuth\adapter\think;
 
 use Closure;
 use Initearth\ThinkAuth\contract\ResponseFactory;
+use Initearth\ThinkAuth\enum\AuthErrorCode;
+use Initearth\ThinkResponse\Response as ThinkResponseService;
 use think\Request;
 use think\Response as ThinkResponse;
 
-final class Response implements ResponseFactory
+final readonly class Response implements ResponseFactory
 {
+    public function __construct(private ThinkResponseService $response)
+    {
+    }
+
     /**
      * @param Closure(Request): object $factory
      */
@@ -21,11 +27,15 @@ final class Response implements ResponseFactory
         // 用户闭包返回值在边界处收敛，避免非 Response 值流向框架。
         return $response instanceof ThinkResponse
             ? $response
-            : ThinkResponse::create('403 未授权访问', 'html', 403);
+            : $this->forbidden('');
     }
 
     public function forbidden(string $message): ThinkResponse
     {
-        return ThinkResponse::create($message, 'html', 403);
+        $message = $message !== ''
+            ? $message
+            : AuthErrorCode::messages()[AuthErrorCode::Forbidden->value];
+
+        return $this->response->error(null, $message, AuthErrorCode::Forbidden);
     }
 }

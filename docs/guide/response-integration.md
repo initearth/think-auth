@@ -1,52 +1,60 @@
 ---
-description: 可选地把 think-auth 的拒绝响应接入 think-response 的统一业务码与枚举文案。
+description: think-auth 内置 think-response 与 think-enums：统一业务码、拒绝响应与枚举文案。
 ---
 
-# 统一响应集成
+# 统一响应与错误码
 
-`think-auth` 默认不依赖 `think-response` / `think-enums`，拒绝响应是 `403 未授权访问`。项目已使用 `think-response` 时，可绑定可选适配器，把拒绝响应渲染成统一业务响应。
+`think-auth` 直接依赖 `initearth/think-response ^9.0` 与 `initearth/think-enums ^2.0`。认证拒绝响应由 `think-response` 统一渲染，认证业务码与枚举文案由 `think-enums` 提供能力。
 
-## 安装宿主依赖
+## 内置业务码
 
-```bash
-composer require initearth/think-response:^9.0
-php think service:discover
-php think vendor:publish
-```
+`Initearth\ThinkAuth\enum\AuthErrorCode` 是六位业务码枚举，前三位对应 HTTP 状态：
 
-`think-response` 9 会传递依赖 `initearth/think-enums ^2.0`，并引入 `ext-json`、`ext-mbstring` 与 `topthink/think-view ^2.0`。这些依赖只存在于宿主项目，`think-auth` 本身不声明它们。
+| 成员 | 码值 | HTTP | 说明 |
+| --- | --- | --- | --- |
+| `Unauthorized` | `401000` | 401 | 未登录或登录已过期 |
+| `Forbidden` | `403000` | 403 | 没有访问权限 |
+| `RuleDenied` | `403001` | 403 | 规则未授权 |
+| `RoleDenied` | `403002` | 403 | 角色未授权 |
+| `ConfigInvalid` | `500100` | 500 | 认证配置无效 |
+| `StorageFailure` | `500101` | 500 | 权限数据读取失败 |
 
-## 绑定适配器
+该枚举实现 `ResponseCode`、`EnhancedEnum` 与 `DescribedEnum`，内置文案按 case 名索引，可由语言包覆盖。
 
-在宿主服务的 `register()` 中覆盖响应契约：
+## 拒绝响应
+
+默认 `ResponseFactory` 实现 `Initearth\ThinkAuth\adapter\think\Response` 通过构造函数注入 `Initearth\ThinkResponse\Response`，并调用：
 
 ```php
-use Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory as ThinkResponseFactory;
-use Initearth\ThinkAuth\contract\ResponseFactory;
-
-$this->app->bind(ResponseFactory::class, ThinkResponseFactory::class);
+$response->error(null, $message, AuthErrorCode::Forbidden);
 ```
 
-适配器通过构造函数注入 `Initearth\ThinkResponse\Response`，因此需要先注册 `think-response` 的服务，通常执行 `php think service:discover` 即可。
+中间件 `deny` 闭包返回 `think\Response` 时原样保留；未配置或返回其他对象时，回落到 `403000` 统一响应。
 
-## 业务码与文案
-
-适配器的 `forbidden()` 使用 `ResponseCode::FORBIDDEN`（`403000`）调用 `Response::error()`。若希望使用枚举内置文案或多语言覆盖，发布配置后登记枚举：
+如需让语言包覆盖错误码文案，发布 `think-response` 配置后登记枚举：
 
 ```php
 // config/think_response.php
 'enum' => [
-    \Initearth\ThinkResponse\enums\ResponseCode::class,
+    \Initearth\ThinkAuth\enum\AuthErrorCode::class,
 ],
 ```
 
 > 配置文件名和配置键是 `think_response`，不是 `response`。未发布配置时由 `think-response` 包内默认配置兜底。
 
-## 行为边界
+## 枚举增强
 
-- 中间件 `deny` 闭包返回 `think\Response` 时原样保留；其他返回值回落到 403 统一响应。
-- 适配器只替换响应渲染，不改变 `Auth::check()` 的 `bool` 语义。
-- 若只需要统一 403 响应，建议保持 `think-response` 的 `exception.enable = false`，避免接管宿主异常处理器。
-- 未安装 `think-response` 时不要绑定该适配器，默认响应工厂继续工作。
+`AuthType`、`CheckMode`、`RuleRelation`、`AppDecision` 与 `AuthErrorCode` 均使用 `EnumEnhance` 并实现 `EnhancedEnum`，可获得：
 
-相关契约见 [服务与中间件](../api/service.md#替换实现)，容器绑定见 [Service](../api/service.md)。
+- `label()`：读取语言包或内置文案
+- `options()` / `toSelectArray()`：供管理端生成选项
+- `fromValue()` / `resolve()`：按值解析
+- `defaultMessages()`：按 case 名提供内置文案
+
+## 注意事项
+
+- 只做权限拒绝响应时，建议保持 `think-response` 的 `exception.enable = false`，避免接管宿主异常处理器。
+- `think-response` 会传递引入 `topthink/think-view`；`ext-json`、`ext-mbstring` 现在是 `think-auth` 的运行时要求。
+- 这属于破坏性变更：默认拒绝响应不再是 HTML 文本，而是 `403000` 统一业务响应。
+
+相关 API 见 [服务与中间件](../api/service.md) 与 [枚举、类型与契约](../api/types.md)。

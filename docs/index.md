@@ -28,6 +28,9 @@ features:
   - title: 认证中间件
     details: 多应用白名单、可信登录态取 UID、自定义规则名与拒绝响应。
     link: /guide/middleware
+  - title: 统一响应与错误码
+    details: 内置 401/403 业务码，拒绝响应由 think-response 统一渲染。
+    link: /guide/response-integration
   - title: 常驻进程友好
     details: Auth 服务无状态，AuthContext 按请求创建，缓存与数据源通过契约解耦。
     link: /guide/cache

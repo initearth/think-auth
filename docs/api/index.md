@@ -19,6 +19,8 @@ description: think-auth 公开类型与 API 文档导航。
 | [AuthCache](./types.md) | `Initearth\ThinkAuth\contract\AuthCache` | 鉴权缓存契约 |
 | [RuleSource](./types.md) | `Initearth\ThinkAuth\contract\RuleSource` | RBAC 数据源契约 |
 | [ResponseFactory](./types.md) | `Initearth\ThinkAuth\contract\ResponseFactory` | 拒绝响应契约 |
+| [ResponseCode](./types.md) | `Initearth\ThinkAuth\contract\ResponseCode` | 认证业务码契约 |
+| [AuthErrorCode](./types.md) | `Initearth\ThinkAuth\enum\AuthErrorCode` | 认证业务码枚举 |
 | [AuthType](./types.md) | `Initearth\ThinkAuth\enum\AuthType` | 认证类型枚举 |
 | [CheckMode](./types.md) | `Initearth\ThinkAuth\enum\CheckMode` | 校验模式枚举 |
 | [RuleRelation](./types.md) | `Initearth\ThinkAuth\enum\RuleRelation` | 多规则关系枚举 |

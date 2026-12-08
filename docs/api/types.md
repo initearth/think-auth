@@ -6,6 +6,34 @@ description: think-auth 的枚举、值对象、配置类型、上下文与契�
 
 ## 枚举
 
+所有公开枚举均使用 `Initearth\ThinkEnums\support\EnumEnhance` 并实现 `EnhancedEnum`，可获得 `label()`、`options()`、`fromValue()`、`resolve()` 等能力。内置文案按 case 名索引，可由 `enums` 语言包覆盖。
+
+### AuthErrorCode
+
+`Initearth\ThinkAuth\enum\AuthErrorCode: int` 实现 `ResponseCode`、`EnhancedEnum` 与 `DescribedEnum`。
+
+| 成员 | 值 | HTTP | 说明 |
+| --- | --- | --- | --- |
+| `Unauthorized` | `401000` | 401 | 未登录或登录已过期 |
+| `Forbidden` | `403000` | 403 | 没有访问权限 |
+| `RuleDenied` | `403001` | 403 | 规则未授权 |
+| `RoleDenied` | `403002` | 403 | 角色未授权 |
+| `ConfigInvalid` | `500100` | 500 | 认证配置无效 |
+| `StorageFailure` | `500101` | 500 | 权限数据读取失败 |
+
+```php
+code(): int
+httpStatus(): int
+status(): Initearth\ThinkResponse\enums\ResponseStatus
+isSuccess(): bool
+responseDescription(EnumLabeler $labels, string $locale = 'enums'): ?string
+defaultMessages(string $group = 'enums'): array
+```
+
+### ResponseCode
+
+`Initearth\ThinkAuth\contract\ResponseCode` 是认证业务码契约，要求 `code()`、`httpStatus()`、`status()`、`isSuccess()`。
+
 ### AuthType
 
 `Initearth\ThinkAuth\enum\AuthType: int`

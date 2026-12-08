@@ -2,24 +2,45 @@
 
 declare(strict_types=1);
 
-use Initearth\ThinkAuth\adapter\think\Response;
+use Initearth\ThinkAuth\adapter\think\Response as AuthResponseFactory;
+use Initearth\ThinkEnums\service\EnumService;
+use Initearth\ThinkResponse\Response as ThinkResponseService;
+use Initearth\ThinkResponse\Service as ThinkResponseServiceProvider;
+use think\App;
 use think\Request;
 
-it('falls back to a 403 response when a deny resolver returns a non-response', function (): void {
-    $factory = new Response();
+function authResponseFactory(): AuthResponseFactory
+{
+    $app = new App(dirname(__DIR__, 2));
 
-    $response = $factory->create(
+    (new EnumService($app))->register();
+    (new ThinkResponseServiceProvider($app))->register();
+    $app->boot();
+
+    return new AuthResponseFactory($app->make(ThinkResponseService::class));
+}
+
+it('renders forbidden responses with the auth error code', function (): void {
+    $response = authResponseFactory()->forbidden('');
+
+    expect($response->getCode())->toBe(403)
+        ->and((string) $response->getContent())->toContain('403000')
+        ->and((string) $response->getContent())->toContain('没有访问权限');
+});
+
+it('keeps an explicit forbidden message', function (): void {
+    $response = authResponseFactory()->forbidden('自定义拒绝');
+
+    expect($response->getCode())->toBe(403)
+        ->and((string) $response->getContent())->toContain('自定义拒绝');
+});
+
+it('falls back to a forbidden response when a deny resolver returns a non-response', function (): void {
+    $response = authResponseFactory()->create(
         static fn (): object => new stdClass(),
         new Request()
     );
 
     expect($response->getCode())->toBe(403)
-        ->and($response->getContent())->toBe('403 未授权访问');
-});
-
-it('creates a forbidden response with the configured message', function (): void {
-    $response = (new Response())->forbidden('自定义拒绝');
-
-    expect($response->getCode())->toBe(403)
-        ->and($response->getContent())->toBe('自定义拒绝');
+        ->and((string) $response->getContent())->toContain('403000');
 });

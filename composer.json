@@ -16,6 +16,10 @@
         "docs": "https://initearth.github.io/think-auth/"
     },
     "require": {
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "initearth/think-enums": "^2.0",
+        "initearth/think-response": "^9.0",
         "php": "^8.4",
         "topthink/framework": "^8.1"
     },

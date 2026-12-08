@@ -44,7 +44,7 @@ $this->app->bind(ResponseFactory::class, MyResponseFactory::class);
 
 自定义实现需满足对应契约的方法签名，见 [枚举、类型与契约](./types.md#契约)。
 
-若宿主已使用 `think-response`，可把 `ResponseFactory` 绑定到可选适配器 `Initearth\ThinkAuth\adapter\thinkresponse\ResponseFactory`，将拒绝响应渲染为 `403000` 统一业务响应。该适配器需要宿主自行安装 `think-response`，详见 [统一响应集成](../guide/response-integration.md)。
+默认 `ResponseFactory` 实现 `Initearth\ThinkAuth\adapter\think\Response` 直接使用 `think-response` 渲染拒绝响应，业务码为 `AuthErrorCode::Forbidden`（`403000`）。仍可通过容器覆盖该契约；错误码与语言包详见 [统一响应与错误码](../guide/response-integration.md)。
 
 ## 命令
 

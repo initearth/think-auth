@@ -15,6 +15,8 @@ use Initearth\ThinkAuth\enum\AuthType;
 use Initearth\ThinkAuth\facade\Auth as AuthFacade;
 use Initearth\ThinkAuth\model\Role;
 use Initearth\ThinkAuth\Service;
+use Initearth\ThinkEnums\service\EnumService;
+use Initearth\ThinkResponse\Service as ThinkResponseService;
 use think\App;
 use think\Response;
 
@@ -87,6 +89,8 @@ it('runs RBAC end to end with the real ThinkPHP runtime', function (): void {
         $pdo->exec('INSERT INTO test_auth_role_rule VALUES (1, 1), (1, 2), (2, 1)');
         $pdo->exec('INSERT INTO test_member VALUES (1, 150)');
 
+        (new EnumService($app))->register();
+        (new ThinkResponseService($app))->register();
         (new Service($app))->register();
         $app->boot();
 

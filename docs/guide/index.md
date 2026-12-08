@@ -31,3 +31,4 @@ description: 了解 think-auth 解决的问题、核心能力与文档导航。
 - [环境要求](./requirements.md) — 确认 PHP、框架与数据库版本
 - [安装](./installation.md) — 安装扩展、发布配置与建表
 - [快速开始](./quickstart.md) — 五分钟跑通一次权限判断
+- [JWT 集成](./jwt-integration.md) — 用 think-jwt 提供登录态，由 think-auth 完成鉴权

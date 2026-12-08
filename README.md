@@ -28,6 +28,7 @@ ThinkPHP 8 的 RBAC 权限认证扩展。规则、角色、用户三层模型，
 - [缓存](https://initearth.github.io/think-auth/guide/cache)
 - [配置参考](https://initearth.github.io/think-auth/guide/configuration)
 - [统一响应与错误码](https://initearth.github.io/think-auth/guide/response-integration)
+- [JWT 集成](https://initearth.github.io/think-auth/guide/jwt-integration)
 - [API 参考](https://initearth.github.io/think-auth/api/)
 - [常见问题](https://initearth.github.io/think-auth/guide/faq)
 - [更新日志](https://github.com/initearth/think-auth/blob/main/CHANGELOG.md)

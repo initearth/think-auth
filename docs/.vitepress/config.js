@@ -110,6 +110,7 @@ export default {
           { text: '缓存', link: '/guide/cache' },
           { text: '配置参考', link: '/guide/configuration' },
           { text: '统一响应与错误码', link: '/guide/response-integration' },
+          { text: 'JWT 集成', link: '/guide/jwt-integration' },
         ],
       },
       {
